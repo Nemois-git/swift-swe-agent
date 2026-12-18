@@ -17,7 +17,6 @@ import shutil
 import signal
 import subprocess
 import tempfile
-import uuid
 from pathlib import Path
 from typing import Any
 
@@ -71,19 +70,23 @@ class SeatbeltEnvironment:
         """
         self.logger = logger or logging.getLogger("minisweagent.environment")
         self.config = config_class(**kwargs)
-        self.working_dir = Path(tempfile.gettempdir()) / f"minisweagent-{uuid.uuid4().hex[:8]}"
-        self.temp_dir = self.working_dir / ".tmp"
-        self.temp_dir.mkdir(parents=True)
+        self.working_dir = Path(tempfile.mkdtemp(prefix="minisweagent-"))
+        self.temp_dir = Path(tempfile.mkdtemp(prefix="minisweagent-tmp-"))
+        self._resolved_cwds: dict[str, str] = {}
+        self._writable_roots: dict[str, list[str]] = {}
 
     def execute(self, action: dict, cwd: str = "", *, timeout: int | None = None) -> dict[str, Any]:
         """Execute a command in the Seatbelt sandbox and return the result as a dict."""
         command = action.get("command", "")
-        cwd = str(Path(cwd or self.config.cwd or self.working_dir).expanduser().resolve())
+        logical_cwd = Path(cwd or self.config.cwd or self.working_dir).expanduser()
+        if not logical_cwd.is_absolute():
+            logical_cwd = Path.cwd() / logical_cwd
+        cwd = self._resolve_cwd(str(logical_cwd))
         cmd = [
             self.config.executable,
             "-p",
-            self._get_profile(cwd),
-            *self._get_profile_params(cwd),
+            self._get_profile(str(logical_cwd)),
+            *self._get_profile_params(str(logical_cwd)),
             "--",
             *self.config.interpreter,
             command,
@@ -130,7 +133,14 @@ class SeatbeltEnvironment:
             for argument in ["-D", f"WRITABLE_ROOT_{i}={path}"]
         ]
 
+    def _resolve_cwd(self, cwd: str) -> str:
+        if cwd not in self._resolved_cwds:
+            self._resolved_cwds[cwd] = str(Path(cwd).resolve())
+        return self._resolved_cwds[cwd]
+
     def _get_writable_roots(self, cwd: str) -> list[str]:
+        if cwd in self._writable_roots:
+            return self._writable_roots[cwd]
         paths = []
         for path in [cwd, self.temp_dir, *self.config.writable_paths]:
             logical_path = Path(path).expanduser()
@@ -139,6 +149,7 @@ class SeatbeltEnvironment:
             for candidate in [str(logical_path), str(logical_path.resolve())]:
                 if candidate not in paths:
                     paths.append(candidate)
+        self._writable_roots[cwd] = paths
         return paths
 
     def _check_finished(self, output: dict):
@@ -155,8 +166,9 @@ class SeatbeltEnvironment:
             )
 
     def cleanup(self):
-        if self.working_dir.exists():
-            shutil.rmtree(self.working_dir)
+        for path in [self.working_dir, self.temp_dir]:
+            if path.exists():
+                shutil.rmtree(path)
 
     def __del__(self):
         """Cleanup working_dir when object is destroyed."""

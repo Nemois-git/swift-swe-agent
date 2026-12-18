@@ -79,6 +79,47 @@ def test_seatbelt_environment_default_profile():
         env.cleanup()
 
 
+def test_seatbelt_environment_writable_roots_are_pinned():
+    with tempfile.TemporaryDirectory() as base_dir:
+        base = Path(base_dir)
+        workspace = base / "workspace"
+        target_one = base / "target-one"
+        target_two = base / "target-two"
+        for path in [workspace, target_one, target_two]:
+            path.mkdir()
+        cache_link = workspace / "cache"
+        cache_link.symlink_to(target_one, target_is_directory=True)
+        env = SeatbeltEnvironment(cwd=str(workspace), writable_paths=["cache"])
+
+        try:
+            first_params = env._get_profile_params(str(workspace))
+            cache_link.unlink()
+            cache_link.symlink_to(target_two, target_is_directory=True)
+            second_params = env._get_profile_params(str(workspace))
+
+            values = [param.split("=", 1)[1] for param in second_params if param.startswith("WRITABLE_ROOT_")]
+            assert second_params == first_params
+            assert str(target_one.resolve()) in values
+            assert str(target_two.resolve()) not in values
+        finally:
+            env.cleanup()
+
+
+def test_seatbelt_environment_independent_temp_dir_cleanup():
+    env = SeatbeltEnvironment()
+    working_dir = env.working_dir
+    temp_dir = env.temp_dir
+
+    assert working_dir.exists()
+    assert temp_dir.exists()
+    assert not temp_dir.is_relative_to(working_dir)
+
+    env.cleanup()
+
+    assert not working_dir.exists()
+    assert not temp_dir.exists()
+
+
 def test_seatbelt_environment_custom_profile_and_config():
     profile = "(version 1)\n(allow default)"
     config = SeatbeltEnvironmentConfig(
