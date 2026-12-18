@@ -1,12 +1,15 @@
+import os
 import platform
 import shlex
 import shutil
+import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
 
-from minisweagent.environments.extra.seatbelt import SeatbeltEnvironment, SeatbeltEnvironmentConfig
+from minisweagent.environments.extra.seatbelt import SeatbeltEnvironment, SeatbeltEnvironmentConfig, _run
 
 requires_seatbelt = pytest.mark.skipif(
     platform.system() != "Darwin" or not shutil.which("sandbox-exec"), reason="macOS sandbox-exec not available"
@@ -77,6 +80,18 @@ def test_seatbelt_environment_default_profile():
         assert any(param.endswith(str(env.temp_dir.resolve())) for param in params)
     finally:
         env.cleanup()
+
+
+def test_run_timeout_kills_process_group():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        marker = Path(temp_dir) / "survived"
+        command = ["/bin/bash", "-c", f"(sleep 2; echo survived > {shlex.quote(str(marker))}) & sleep 10"]
+
+        with pytest.raises(subprocess.TimeoutExpired):
+            _run(command, temp_dir, os.environ.copy(), 1)
+        time.sleep(1.3)
+
+        assert not marker.exists()
 
 
 def test_seatbelt_environment_writable_roots_are_pinned():
