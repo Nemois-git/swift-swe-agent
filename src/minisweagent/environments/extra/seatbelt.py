@@ -14,6 +14,7 @@ import logging
 import os
 import platform
 import shutil
+import signal
 import subprocess
 import tempfile
 import uuid
@@ -89,18 +90,13 @@ class SeatbeltEnvironment:
         ]
 
         try:
-            result = subprocess.run(
+            result = _run(
                 cmd,
-                text=True,
-                cwd=cwd,
-                env=os.environ
+                cwd,
+                os.environ
                 | {"TMPDIR": str(self.temp_dir), "TMP": str(self.temp_dir), "TEMP": str(self.temp_dir)}
                 | self.config.env,
-                timeout=timeout or self.config.timeout,
-                encoding="utf-8",
-                errors="replace",
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
+                timeout or self.config.timeout,
             )
             output = {"output": result.stdout, "returncode": result.returncode, "exception_info": ""}
         except Exception as e:
@@ -178,3 +174,25 @@ class SeatbeltEnvironment:
                 }
             }
         }
+
+
+def _run(command: list[str], cwd: str, env: dict[str, str], timeout: int) -> subprocess.CompletedProcess[str]:
+    """Like subprocess.run, but kills the whole process group on timeout so no children are orphaned."""
+    process = subprocess.Popen(
+        command,
+        text=True,
+        cwd=cwd,
+        env=env,
+        encoding="utf-8",
+        errors="replace",
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+    try:
+        stdout, _ = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        stdout, _ = process.communicate()
+        raise subprocess.TimeoutExpired(command, timeout, output=stdout)
+    return subprocess.CompletedProcess(command, process.returncode, stdout=stdout)
