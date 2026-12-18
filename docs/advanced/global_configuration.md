@@ -128,8 +128,8 @@ MSWEA_DOCKER_EXECUTABLE="docker"
 MSWEA_BUBBLEWRAP_EXECUTABLE="bwrap"
 
 # Path/name to the macOS sandbox-exec executable
-# (default: "sandbox-exec")
-MSWEA_SEATBELT_EXECUTABLE="sandbox-exec"
+# (default: "/usr/bin/sandbox-exec")
+MSWEA_SEATBELT_EXECUTABLE="/usr/bin/sandbox-exec"
 ```
 
 ## Default run files

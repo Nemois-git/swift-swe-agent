@@ -51,7 +51,7 @@ class SeatbeltEnvironmentConfig(BaseModel):
     """Dictionary of environment variables to set in the sandbox."""
     timeout: int = 30
     """Timeout for the command in seconds."""
-    executable: str = os.getenv("MSWEA_SEATBELT_EXECUTABLE", "sandbox-exec")
+    executable: str = os.getenv("MSWEA_SEATBELT_EXECUTABLE", "/usr/bin/sandbox-exec")
     """Path to the sandbox-exec executable."""
     interpreter: list[str] = ["/bin/bash", "-c"]
     """Interpreter used to execute commands. The command is appended as the final argument."""
