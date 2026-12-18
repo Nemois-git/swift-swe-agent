@@ -1,6 +1,7 @@
 import pytest
 
 from minisweagent.environments import get_environment_class
+from minisweagent.environments.extra.seatbelt import SeatbeltEnvironment
 from minisweagent.environments.local import LocalEnvironment
 
 
@@ -14,6 +15,10 @@ class TestGetEnvironmentClass:
         """Test that get_environment_class returns LocalEnvironment when given shorthand."""
         env_class = get_environment_class("local")
         assert env_class is LocalEnvironment
+
+    def test_get_environment_class_seatbelt_shorthand(self):
+        """Test that get_environment_class returns SeatbeltEnvironment when given shorthand."""
+        assert get_environment_class("seatbelt") is SeatbeltEnvironment
 
     def test_get_environment_class_invalid_spec(self):
         """Test that get_environment_class raises ValueError for invalid spec."""
