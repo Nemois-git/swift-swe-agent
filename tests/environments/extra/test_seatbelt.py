@@ -2,7 +2,9 @@ import os
 import platform
 import shlex
 import shutil
+import signal
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -90,6 +92,29 @@ def test_run_timeout_kills_process_group():
         with pytest.raises(subprocess.TimeoutExpired):
             _run(command, temp_dir, os.environ.copy(), 1)
         time.sleep(1.3)
+
+        assert not marker.exists()
+
+
+def test_run_keyboard_interrupt_kills_process_group():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        marker = Path(temp_dir) / "survived"
+        shell_command = f"(sleep 2; echo survived > {shlex.quote(str(marker))}) & sleep 10"
+        script = """
+import os
+import sys
+from minisweagent.environments.extra.seatbelt import _run
+try:
+    _run(["/bin/bash", "-c", sys.argv[2]], sys.argv[3], os.environ.copy(), 10)
+except KeyboardInterrupt:
+    sys.exit(42)
+"""
+        runner = subprocess.Popen([sys.executable, "-c", script, str(marker), shell_command, temp_dir])
+
+        time.sleep(0.3)
+        runner.send_signal(signal.SIGINT)
+        assert runner.wait(timeout=5) == 42
+        time.sleep(1.8)
 
         assert not marker.exists()
 

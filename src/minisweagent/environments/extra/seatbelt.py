@@ -207,4 +207,8 @@ def _run(command: list[str], cwd: str, env: dict[str, str], timeout: int) -> sub
         os.killpg(process.pid, signal.SIGKILL)
         stdout, _ = process.communicate()
         raise subprocess.TimeoutExpired(command, timeout, output=stdout)
+    except KeyboardInterrupt:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.communicate()
+        raise
     return subprocess.CompletedProcess(command, process.returncode, stdout=stdout)
