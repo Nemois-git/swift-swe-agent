@@ -1,36 +1,77 @@
+# mini-swe-agent overview
+
+mini-swe-agent implements a deliberately small AI software-engineering agent.
+This repository is a Swift Package Manager project. The core agent library is
+separate from the CLI executables.
+
+```text
+Sources/MiniSWEAgent/Agents         # Agent control flow and interactive behavior
+Sources/MiniSWEAgent/Environments   # Local and sandboxed command execution
+Sources/MiniSWEAgent/Models         # Model interfaces and implementations
+Sources/MiniSWEAgent/Run            # Shared CLI, inspector, and benchmark support
+Sources/MiniSWEAgent/Utils          # Configuration, JSON, templating, serialization
+Sources/MiniCLI                     # mini executable
+Sources/MiniExtraCLI                # mini-extra executable
+Sources/MiniHelloWorldCLI           # mini-hello-world executable
+Tests/MiniSWEAgentTests             # XCTest suite
+```
+
+The project embraces polymorphism: every class should be simple, while
+alternate implementations can be selected through configuration.
+
 # Style guide
 
-1. Target python 3.10 or higher
-2. Use python with type annotations. Use `list` instead of `List`.
-3. Use `pathlib` instead of `os.path`. Use `Path.read_text()` over `with ...open()` constructs.
-4. Use `typer` to add interfaces
-5. Keep code comments to a minimum and only highlight particularly logically challenging things
-6. Do not append to the README unless specifically requested
-7. Use `jinja` for formatting templates
-8. Use `dataclass` for keeping track config
-9. Do not catch exceptions unless explicitly told to.
-10. Write concise, short, minimal code.
-11. Not every exception has to be caught. Exceptions are a good way to show problems to a user.
-12. This repository rewards minimal code. Try to be as concise as possible.
-13. Do NOT warn about print messages in tests, print statements in tests are OK!
+1. Target Swift 6.1 or newer.
+2. Keep code concise, short, and minimal.
+3. Prefer value types for configuration and small data structures; use classes
+   only where identity, inheritance, or mutable runtime state is needed.
+4. Use Swift Package Manager targets and XCTest; do not introduce another
+   build system or test framework.
+5. Keep comments to a minimum and only explain logically challenging behavior.
+6. Do not catch exceptions unless the recovery behavior is explicit.
+7. Not every exception has to be caught. Errors are a useful way to expose
+   problems to users.
+8. Prefer editing existing files and following surrounding style.
+9. In most cases, avoid initializing variables only to pass them to a function;
+   pass the expression directly.
+10. Keep CLI executables thin. Reusable behavior belongs in `MiniSWEAgent`.
 
 ## Test style
 
-1. Use `pytest`, not `unittest`.
-2. <IMPORTANT>Do not mock/patch anything that you're not explicitly asked to do</IMPORTANT>
-3. Avoid writing trivial tests. Every test should test for at least one, preferably multiple points of failure
-4. Avoid splitting up code in multiple lines like this: `a=func()\n assert a=b`. Instead, just do `assert func() == b`
-5. The first argument to `pytest.mark.parametrize` should be a tuple (not a string! not a list!), the second argument must be a list (not a tuple!).
-6. Do NOT warn about print messages in tests, print statements in tests are OK!
+1. Use XCTest.
+2. Do not mock or patch anything unless explicitly asked.
+3. Avoid trivial tests. Every test should cover at least one meaningful failure
+   mode, preferably several.
+4. Prefer direct end-to-end tests of deterministic models and real local shell
+   execution over elaborate fixtures.
+5. Skip tests that require unavailable optional system tools rather than making
+   them fail unconditionally.
 
-Here's an example for rule 4:
+# Commit messages
 
-```python
-# bad
-result = func()
-assert result == b
+Use the following format:
 
-# good
-assert func() == b
-```
+- `ci: description` for testing or workflow changes
+- `dev: description` for development environment or agent-rule changes
+- `fix(component): description` for bug fixes
+- `feat(component): description` for new features
+- `enh(component): description` for enhancements
+- `docs: description` for documentation
+- `ref(component): description` for refactoring
+- `chore: description` for maintenance tasks
 
+Descriptions should focus on intent, not implementation details.
+Do not add `Co-authored-by: Cursor` lines or trailers.
+
+## Components
+
+Use these component names for `fix`, `feat`, `enh`, and `ref` commits:
+
+- `models` — model interfaces and providers
+- `agents` — default and interactive agents
+- `env` — local, Docker, Singularity, Bubblewrap, Seatbelt, SWE-ReX-related behavior
+- `config` — configuration resources or handling
+- `run` — CLI entry points and shared run support
+- `benchmarks` — benchmark runners and inspector
+- `cli` — CLI argument handling
+- `deps` — dependency updates
