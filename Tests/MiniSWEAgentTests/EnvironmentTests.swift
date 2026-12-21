@@ -57,6 +57,26 @@ final class EnvironmentTests: XCTestCase {
         XCTAssertEqual(output["output"]?.string, "two\n")
     }
 
+    func testDockerContainerIDExcludesImagePullNoise() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("mswea-fake-docker-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let executable = directory.appendingPathComponent("docker")
+        try """
+        #!/bin/sh
+        if [ "$1" = "run" ]; then
+          echo pull noise >&2
+          echo container123
+          exit 0
+        fi
+        exit 0
+        """.write(to: executable, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+        let environment = try DockerEnvironment(config: ["image": "unused", "executable": .string(executable.path)])
+        defer { environment.cleanup() }
+        XCTAssertEqual(environment.containerID, "container123")
+    }
+
     func testDockerEnvironmentIfDockerAndAlpineAreAvailable() throws {
         guard (try? ProcessRunner.run(["docker", "info"], timeout: 10))?.returncode == 0,
               (try? ProcessRunner.run(["docker", "image", "inspect", "alpine:3.20"], timeout: 10))?.returncode == 0 else {

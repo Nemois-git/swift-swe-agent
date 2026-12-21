@@ -64,6 +64,10 @@ public final class LocalEnvironment: ExecutionEnvironment {
     }
 }
 
+private func shellQuoteForProcess(_ value: String) -> String {
+    "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+}
+
 public struct DockerEnvironmentConfig {
     public var image: String
     public var cwd = "/"
@@ -113,8 +117,12 @@ public final class DockerEnvironment: ExecutionEnvironment {
     private func startContainer() throws {
         let name = "minisweagent-\(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8))"
         let command = [config.executable, "run", "-d", "--name", name, "-w", config.cwd] + config.runArgs + [config.image, "sleep", config.containerTimeout]
-        let result = try ProcessRunner.run(command, timeout: TimeInterval(config.pullTimeout))
-        guard result.returncode == 0 else { throw MiniSWEError.processFailed("Failed to start container: \(result.output)") }
+        let errorURL = FileManager.default.temporaryDirectory.appendingPathComponent("minisweagent-docker-error-\(UUID().uuidString)")
+        let shellCommand = command.map(shellQuoteForProcess).joined(separator: " ") + " 2>" + shellQuoteForProcess(errorURL.path)
+        let result = try ProcessRunner.runShell(shellCommand, cwd: FileManager.default.currentDirectoryPath, timeout: TimeInterval(config.pullTimeout))
+        let errorOutput = (try? String(contentsOfFile: errorURL.path, encoding: .utf8)) ?? ""
+        try? FileManager.default.removeItem(at: errorURL)
+        guard result.returncode == 0 else { throw MiniSWEError.processFailed("Failed to start container: \(result.output + errorOutput)") }
         containerID = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
