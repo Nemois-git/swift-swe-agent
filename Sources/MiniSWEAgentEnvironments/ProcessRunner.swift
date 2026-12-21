@@ -99,9 +99,8 @@ public enum ProcessRunner {
         #if os(macOS)
         if !cwd.isEmpty {
             var directoryStatus = stat()
-            if stat(cwd, &directoryStatus) != 0 || (directoryStatus.st_mode & S_IFMT) != S_IFDIR {
+            if stat(cwd, &directoryStatus) != 0 || (directoryStatus.st_mode & S_IFMT) != S_IFDIR || access(cwd, X_OK) != 0 {
                 let message = "minisweagent: failed to change working directory\n"
-                FileManager.default.createFile(atPath: outputPath, contents: Data(message.utf8))
                 cleanup()
                 return ProcessResult(output: message, returncode: 126)
             }
@@ -135,6 +134,7 @@ public enum ProcessRunner {
         }
         cleanup()
         guard spawnError == 0, childPID > 0 else {
+            try? FileManager.default.removeItem(atPath: outputPath)
             throw MiniSWEError.processFailed("posix_spawn failed: \(String(cString: strerror(spawnError)))")
         }
         #else
