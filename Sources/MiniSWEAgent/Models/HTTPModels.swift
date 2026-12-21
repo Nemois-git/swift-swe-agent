@@ -240,7 +240,7 @@ open class HTTPModel: Model {
                 "name": "bash", "description": "Execute a bash command",
                 "input_schema": jsonPath(bashTool, "function", "parameters") ?? .object([:]),
             ]])
-            let allowedKeys: Set<String> = ["model", "messages", "system", "max_tokens", "metadata", "stop_sequences", "temperature", "top_p", "top_k", "tools", "tool_choice", "thinking", "service_tier"]
+            let allowedKeys: Set<String> = ["model", "messages", "system", "max_tokens", "metadata", "stop_sequences", "temperature", "top_p", "top_k", "tools", "tool_choice", "thinking", "output_config", "service_tier"]
             return base.filter { allowedKeys.contains($0.key) }
         }
         if apiStyle == .responses {

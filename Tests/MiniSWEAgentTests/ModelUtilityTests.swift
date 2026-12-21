@@ -82,12 +82,13 @@ final class ModelUtilityTests: XCTestCase {
     func testAnthropicPayloadDropsLiteLLMControlParameters() throws {
         let model = LitellmModel(config: [
             "model_name": "anthropic/claude-test",
-            "model_kwargs": ["drop_params": true, "parallel_tool_calls": true, "temperature": 0.2],
+            "model_kwargs": ["drop_params": true, "parallel_tool_calls": true, "temperature": 0.2, "output_config": ["effort": "high"]],
         ])
         let payload = try model.payload(messages: [["role": "user", "content": "hello"]])
         XCTAssertNil(payload["drop_params"])
         XCTAssertNil(payload["parallel_tool_calls"])
         XCTAssertEqual(payload["temperature"]?.double, 0.2)
+        XCTAssertEqual(jsonPath(payload, "output_config", "effort")?.string, "high")
         XCTAssertEqual(payload["model"]?.string, "claude-test")
     }
 
