@@ -15,7 +15,7 @@ let package = Package(
         .executable(name: "mini-hello-world", targets: ["MiniHelloWorldCLI"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/jpsim/Yams.git", from: "5.1.3")
+        .package(url: "https://github.com/jpsim/Yams.git", from: "6.4.1")
     ],
     targets: [
         .target(name: "MiniSWEAgent"),
