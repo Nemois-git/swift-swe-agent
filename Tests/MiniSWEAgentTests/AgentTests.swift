@@ -113,6 +113,13 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual(result["exit_status"]?.string, "Submitted")
     }
 
+    func testConfirmationWhitelistMatchesOnlyAtCommandStart() {
+        let model = DeterministicModel(config: ["outputs": .array([])])
+        let agent = InteractiveAgent(model: model, environment: LocalEnvironment(), config: agentConfig(extra: ["mode": "confirm", "whitelist_actions": ["echo"], "confirm_exit": false]))
+        XCTAssertFalse(agent.shouldAskConfirmation("echo hello"))
+        XCTAssertTrue(agent.shouldAskConfirmation("printf echo"))
+    }
+
     func testAgentAndEnvironmentFactoriesResolveMappedTypes() throws {
         let model = try ModelFactory.model(config: ["model_class": "deterministic", "model_name": "deterministic", "outputs": .array([])])
         XCTAssertTrue(model is DeterministicModel)

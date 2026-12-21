@@ -301,11 +301,11 @@ open class InteractiveAgent: DefaultAgent {
         ["role": "user", "content": .string(content), "extra": .object(["interrupt_type": .string(type)])]
     }
 
-    private func shouldAskConfirmation(_ action: String) -> Bool {
+    func shouldAskConfirmation(_ action: String) -> Bool {
         guard interactiveConfig.mode == "confirm" else { return false }
         return !interactiveConfig.whitelistActions.contains { pattern in
             (try? NSRegularExpression(pattern: pattern)).map { regex in
-                regex.firstMatch(in: action, range: NSRange(action.startIndex..<action.endIndex, in: action)) != nil
+                regex.firstMatch(in: action, range: NSRange(action.startIndex..<action.endIndex, in: action))?.range.location == 0
             } ?? false
         }
     }
