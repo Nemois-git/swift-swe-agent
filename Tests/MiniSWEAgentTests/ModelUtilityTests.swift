@@ -79,6 +79,18 @@ final class ModelUtilityTests: XCTestCase {
         XCTAssertEqual(message["content"]?[0]?["text"]?.string, "hello")
     }
 
+    func testAnthropicPayloadDropsLiteLLMControlParameters() throws {
+        let model = LitellmModel(config: [
+            "model_name": "anthropic/claude-test",
+            "model_kwargs": ["drop_params": true, "parallel_tool_calls": true, "temperature": 0.2],
+        ])
+        let payload = try model.payload(messages: [["role": "user", "content": "hello"]])
+        XCTAssertNil(payload["drop_params"])
+        XCTAssertNil(payload["parallel_tool_calls"])
+        XCTAssertEqual(payload["temperature"]?.double, 0.2)
+        XCTAssertEqual(payload["model"]?.string, "claude-test")
+    }
+
     func testHTTPModelSerializationAndTemplateVars() {
         let model = OpenRouterModel(config: ["model_name": "test/model", "cost_tracking": "ignore_errors", "model_kwargs": ["temperature": 0.2]])
         XCTAssertEqual(model.modelName, "test/model")

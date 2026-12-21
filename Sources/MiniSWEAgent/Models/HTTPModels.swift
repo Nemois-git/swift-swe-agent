@@ -196,10 +196,11 @@ open class HTTPModel: Model {
         return prepared
     }
 
-    private func payload(messages: [JSONDict]) throws -> JSONDict {
+    func payload(messages: [JSONDict]) throws -> JSONDict {
         var base = recursiveMerge(config.modelKwargs, [
             "model": .string(wireModelName),
         ])
+        base.removeValue(forKey: "drop_params")
         if usesAnthropicMessagesAPI {
             var systemTexts: [String] = []
             var anthropicMessages: [JSONValue] = []
@@ -239,7 +240,8 @@ open class HTTPModel: Model {
                 "name": "bash", "description": "Execute a bash command",
                 "input_schema": jsonPath(bashTool, "function", "parameters") ?? .object([:]),
             ]])
-            return base
+            let allowedKeys: Set<String> = ["model", "messages", "system", "max_tokens", "metadata", "stop_sequences", "temperature", "top_p", "top_k", "tools", "tool_choice", "thinking", "service_tier"]
+            return base.filter { allowedKeys.contains($0.key) }
         }
         if apiStyle == .responses {
             base["input"] = .array(messages.map(JSONValue.object))
