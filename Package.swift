@@ -1,4 +1,8 @@
 // swift-tools-version: 6.1
+// Copyright (c) 2025 Kilian A. Lieret and Carlos E. Jimenez
+// Copyright (c) 2026 Jeongcheol Kim
+// Licensed under the MIT License (SPDX-License-Identifier: MIT).
+
 import PackageDescription
 
 let package = Package(
