@@ -37,11 +37,11 @@ public class RouletteModel: Model {
         models.randomElement() ?? models[0]
     }
 
-    public func query(messages: [JSONDict]) throws -> JSONDict {
+    public func query(messages: [JSONDict], tools: [Tool]) throws -> JSONDict {
         let model = selectModel()
         lastSelected = model
         defer { callCount += 1 }
-        var response = try model.query(messages: messages)
+        var response = try model.query(messages: messages, tools: tools)
         response["model_name"] = .string(model.modelName)
         return response
     }

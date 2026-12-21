@@ -50,37 +50,37 @@ Use `mini-extra config setup` for the interactive setup flow.
 
 ## Architecture
 
-The core is a standalone Swift library target with no dependency on provider
-implementations: downstream packages can implement the public `Model` or
-`ExecutionEnvironment` protocols using only `MiniSWEAgent`. Optional provider/model
-implementations are a second library target, and the executables are thin clients
-that depend on both.
+`MiniSWEAgent` is the protocol-centered core target: downstream packages can implement custom `Model` and `Tool` types using only that library, with no filesystem, Docker, or provider dependency. The agent passes the configured tools to model implementations so custom tool schemas can be advertised to providers. Bash tools, execution environments, model providers, and run utilities are optional separate targets composed by the executables.
 
 | Path | Purpose |
 | --- | --- |
 | `Sources/MiniSWEAgent/Agents` | Agent control flow, including interactive mode |
-| `Sources/MiniSWEAgent/Environments` | Local and sandboxed command execution |
-| `Sources/MiniSWEAgent/Models` | Model parsing and shared model utilities |
+| `Sources/MiniSWEAgent/Models` | Shared model interfaces and utilities |
+| `Sources/MiniSWEAgent/Utils` | Core protocols, JSON, templating, logging, serialization |
+| `Sources/MiniSWEAgentTools` | Bash tool, tool schemas, action parsing, submission handling |
+| `Sources/MiniSWEAgentEnvironments` | Local and sandboxed command execution |
 | `Sources/MiniSWEAgentProviders` | Deterministic, meta, LiteLLM/OpenRouter/Portkey/Requesty model implementations and factory |
-| `Sources/MiniSWEAgent/Run` | Shared CLI, inspector, and benchmark support |
-| `Sources/MiniSWEAgent/Utils` | Configuration, JSON, templating, logging, serialization |
+| `Sources/MiniSWEAgentRun` | YAML configuration, shared CLI, inspector, and benchmark support |
 | `Sources/MiniCLI` | `mini` executable |
 | `Sources/MiniExtraCLI` | `mini-extra` executable |
 | `Sources/MiniHelloWorldCLI` | `mini-hello-world` executable |
 | `Tests/MiniSWEAgentTests` | XCTest suite |
+| `Tests/MiniSWEAgentCoreOnlyTests` | Core-only custom model/tool integration test |
 
 Swift library example:
 
 ```swift
 import MiniSWEAgent
+import MiniSWEAgentEnvironments
 import MiniSWEAgentProviders
+import MiniSWEAgentTools
 
 let model = try ModelFactory.model(config: [
     "model_class": "litellm",
     "model_name": "anthropic/claude-sonnet-4-5",
 ])
 let environment = LocalEnvironment()
-let agent = DefaultAgent(model: model, environment: environment)
+let agent = DefaultAgent(model: model, tools: [BashTool(environment: environment)])
 let result = try agent.run(task: "Write a sudoku game")
 ```
 

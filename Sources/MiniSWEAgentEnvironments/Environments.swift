@@ -1,4 +1,5 @@
 import Foundation
+import MiniSWEAgent
 
 private func executionOutput(_ result: ProcessResult) -> JSONDict {
     ["output": .string(result.output), "returncode": .int(result.returncode), "exception_info": ""]
@@ -51,7 +52,6 @@ public final class LocalEnvironment: ExecutionEnvironment {
         } catch {
             output = executionErrorOutput(error)
         }
-        try checkSubmission(output: output)
         return output
     }
 
@@ -141,7 +141,6 @@ public final class DockerEnvironment: ExecutionEnvironment {
         } catch {
             output = executionErrorOutput(error)
         }
-        try checkSubmission(output: output)
         return output
     }
 
@@ -232,7 +231,6 @@ public final class SingularityEnvironment: ExecutionEnvironment {
         let output: JSONDict
         do { output = executionOutput(try ProcessRunner.run(command, timeout: TimeInterval(timeout ?? config.timeout))) }
         catch { output = executionErrorOutput(error) }
-        try checkSubmission(output: output)
         return output
     }
 
@@ -284,7 +282,6 @@ public final class BubblewrapEnvironment: ExecutionEnvironment {
         let output: JSONDict
         do { output = executionOutput(try ProcessRunner.run(command, timeout: TimeInterval(timeout ?? config.timeout))) }
         catch { output = executionErrorOutput(error) }
-        try checkSubmission(output: output)
         return output
     }
 
@@ -369,7 +366,6 @@ public final class SeatbeltEnvironment: ExecutionEnvironment {
         let output: JSONDict
         do { output = executionOutput(try ProcessRunner.run(command, cwd: resolved, environment: environment, timeout: TimeInterval(timeout ?? config.timeout), newSession: true)) }
         catch { output = executionErrorOutput(error) }
-        try checkSubmission(output: output)
         return output
         #endif
     }
@@ -434,3 +430,30 @@ public final class UnsupportedRemoteEnvironment: ExecutionEnvironment {
     public func templateVars() -> JSONDict { recursiveMerge(config, PlatformInfo.values) }
     public func serialize() -> JSONDict { serializeConfig(config, type: typeName) }
 }
+
+public enum EnvironmentFactory {
+    public static func environment(config input: JSONDict, defaultType: String = "") throws -> ExecutionEnvironment {
+        var config = input
+        let type = config.removeValue(forKey: "environment_class")?.string ?? defaultType
+        switch canonicalName(type) {
+        case "local": return LocalEnvironment(config: config)
+        case "docker": return try DockerEnvironment(config: config)
+        case "singularity": return try SingularityEnvironment(config: config)
+        case "bubblewrap": return try BubblewrapEnvironment(config: config)
+        case "seatbelt": return try SeatbeltEnvironment(config: config)
+        case "swerex_docker": return try SwerexDockerEnvironment(config: config)
+        case "swerex_modal": return try UnsupportedRemoteEnvironment(typeName: "minisweagent.environments.extra.swerex_modal.SwerexModalEnvironment", config: config)
+        case "contree": return try UnsupportedRemoteEnvironment(typeName: "minisweagent.environments.extra.contree.ContreeEnvironment", config: config)
+        default: throw MiniSWEError.unknownEnvironmentClass(type)
+        }
+    }
+
+    private static func canonicalName(_ spec: String) -> String {
+        if spec.isEmpty { return "local" }
+        if spec.contains(".") {
+            for name in ["swerex_docker", "swerex_modal", "bubblewrap", "singularity", "seatbelt", "contree", "docker", "local"] where spec.lowercased().contains(name) { return name }
+        }
+        return spec
+    }
+}
+

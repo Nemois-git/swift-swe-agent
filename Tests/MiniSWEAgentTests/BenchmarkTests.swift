@@ -1,6 +1,9 @@
 import XCTest
 @testable import MiniSWEAgent
 @testable import MiniSWEAgentProviders
+import MiniSWEAgentTools
+import MiniSWEAgentEnvironments
+import MiniSWEAgentRun
 
 final class BenchmarkTests: XCTestCase {
     private let instances: [JSONDict] = [
@@ -69,7 +72,7 @@ final class BenchmarkTests: XCTestCase {
     func testProgramBenchAgentDropsRawOutputFromSerializedMessages() {
         let model = DeterministicModel(config: ["outputs": .array([])])
         let progress = RunBatchProgressManager(totalInstances: 1)
-        let agent = ProgramBenchAgent(model: model, environment: LocalEnvironment(), progressManager: progress, instanceID: "one")
+        let agent = ProgramBenchAgent(model: model, tools: [BashTool(environment: LocalEnvironment())], progressManager: progress, instanceID: "one")
         agent.messages = [[
             "role": "tool",
             "content": "observation",

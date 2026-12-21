@@ -1,5 +1,8 @@
 import XCTest
 @testable import MiniSWEAgent
+import MiniSWEAgentRun
+import MiniSWEAgentEnvironments
+import MiniSWEAgentTools
 
 final class ActionParsingTests: XCTestCase {
     func testParseRegexActionExtractsExactlyOneCommand() throws {
@@ -40,6 +43,23 @@ final class ActionParsingTests: XCTestCase {
             XCTAssertThrowsError(try ActionParsing.parseToolcallActions(toolCalls: toolCalls, formatErrorTemplate: "{{ error }}")) { error in
                 guard case AgentInterrupt.formatError = error else { return XCTFail("wrong error") }
             }
+        }
+    }
+
+    func testParseToolcallActionsSupportsCustomToolSchemas() throws {
+        let tool = EchoTool()
+        let parsed = try ActionParsing.parseToolcallActions(
+            toolCalls: [["id": "call1", "function": ["name": "echo", "arguments": #"{"text":"hello"}"#]]],
+            formatErrorTemplate: "{{ error }}",
+            tools: [tool]
+        )
+        XCTAssertEqual(parsed, [["text": "hello", "tool": "echo", "tool_call_id": "call1"]])
+        XCTAssertThrowsError(try ActionParsing.parseToolcallActions(
+            toolCalls: [["id": "call1", "function": ["name": "echo", "arguments": #"{"wrong":"hello"}"#]]],
+            formatErrorTemplate: "{{ error }}",
+            tools: [tool]
+        )) { error in
+            guard case AgentInterrupt.formatError = error else { return XCTFail("wrong error \(error)") }
         }
     }
 
@@ -86,3 +106,4 @@ final class ActionParsingTests: XCTestCase {
         XCTAssertEqual(jsonPath(messages[0], "extra", "custom")?.string, "yes")
     }
 }
+

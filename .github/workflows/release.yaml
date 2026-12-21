@@ -38,7 +38,7 @@ jobs:
         run: |
           mkdir -p dist
           cp .build/release/mini .build/release/mini-extra .build/release/mini-hello-world dist/
-          cp -R .build/release/mini-swe-agent_MiniSWEAgent.resources dist/
+          cp -R .build/release/mini-swe-agent_MiniSWEAgentRun.resources dist/
           tar -C dist -czf "mini-swe-agent-${{ matrix.artifact }}.tar.gz" .
       - uses: actions/upload-artifact@v4
         with:

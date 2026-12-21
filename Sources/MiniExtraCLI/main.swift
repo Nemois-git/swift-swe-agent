@@ -1,6 +1,9 @@
 import Foundation
 import MiniSWEAgent
 import MiniSWEAgentProviders
+import MiniSWEAgentTools
+import MiniSWEAgentEnvironments
+import MiniSWEAgentRun
 
 loadGlobalConfiguration()
 
@@ -45,6 +48,34 @@ func configCommand(_ args: [String]) throws {
     }
 }
 
+
+func sweBenchEnvironment(config: JSONDict, instance: JSONDict) throws -> ExecutionEnvironment {
+    var environmentConfig = config.dictValue("environment")
+    let type = environmentConfig["environment_class"]?.string ?? "docker"
+    environmentConfig["environment_class"] = .string(type)
+    let image = SWEBench.dockerImageName(instance: instance)
+    if type == "docker" || type == "swerex_modal" { environmentConfig["image"] = .string(image) }
+    if type == "singularity" || type == "contree" { environmentConfig["image"] = .string("docker://" + image) }
+    let environment = try EnvironmentFactory.environment(config: environmentConfig)
+    if let startup = config.dictValue("run")["env_startup_command"]?.string, !startup.isEmpty {
+        let rendered = try renderTemplate(startup, variables: instance)
+        let output = try environment.execute(action: ["command": .string(rendered)])
+        if output["returncode"]?.int != 0 { throw MiniSWEError.processFailed("Error executing startup command: \(output)") }
+    }
+    return environment
+}
+
+func copyProgramBenchSubmission(environment: ExecutionEnvironment, destination: String, source: String = "/workspace") throws {
+    guard let docker = environment as? DockerEnvironment, let containerID = docker.containerID else {
+        throw MiniSWEError.unsupported("copySubmission requires a DockerEnvironment")
+    }
+    try FileManager.default.createDirectory(atPath: URL(fileURLWithPath: destination).deletingLastPathComponent().path, withIntermediateDirectories: true)
+    let containerTar = "/tmp/_submission.tar.gz"
+    _ = try docker.execute(action: ["command": .string("tar -czf \(containerTar) -C \(source) .")])
+    let result = try ProcessRunner.run([docker.config.executable, "cp", "\(containerID):\(containerTar)", destination], timeout: 120)
+    guard result.returncode == 0 else { throw MiniSWEError.processFailed(result.output) }
+}
+
 func mergedBenchmarkConfig(specs: [String], model: String?, modelClass: String?, environmentClass: String?) throws -> JSONDict {
     try RuntimeConfiguration.mergedConfig(specs: specs, overrides: [
         "environment": .object(["environment_class": environmentClass.map(JSONValue.string) ?? .undefined]),
@@ -77,10 +108,10 @@ func sweBenchSingle(_ args: [String]) throws {
     if let costLimit = options.values["--cost-limit"].flatMap(Double.init) { agentConfig["cost_limit"] = .double(costLimit) }
     agentConfig["output_path"] = .string(options.values["--output"] ?? GlobalConfiguration.directory + "/last_swebench_single_run.traj.json")
     config["agent"] = .object(agentConfig)
-    let environment = try SWEBench.environment(config: config, instance: instance)
+    let environment = try sweBenchEnvironment(config: config, instance: instance)
     defer { environment.cleanup() }
     let model = try ModelFactory.model(config: config.dictValue("model"))
-    let agent = try AgentFactory.agent(model: model, environment: environment, config: config.dictValue("agent"), defaultType: "interactive")
+    let agent = try AgentFactory.agent(model: model, tools: [BashTool(environment: environment)], config: config.dictValue("agent"), defaultType: "interactive")
     _ = try agent.run(task: instance["problem_statement"]?.string ?? "")
 }
 
@@ -104,9 +135,9 @@ func processSWEBenchInstance(instance: JSONDict, outputDirectory: String, config
     do {
         let model = try ModelFactory.model(config: config.dictValue("model"))
         modelName = model.modelName
-        let environment = try SWEBench.environment(config: config, instance: instance)
+        let environment = try sweBenchEnvironment(config: config, instance: instance)
         defer { environment.cleanup() }
-        let trackingAgent = ProgressTrackingAgent(model: model, environment: environment, progressManager: progress, instanceID: instanceID, config: config.dictValue("agent"))
+        let trackingAgent = ProgressTrackingAgent(model: model, tools: [BashTool(environment: environment)], progressManager: progress, instanceID: instanceID, config: config.dictValue("agent"))
         agent = trackingAgent
         let info = try trackingAgent.run(task: instance["problem_statement"]?.string ?? "")
         exitStatus = info["exit_status"]?.string
@@ -185,7 +216,7 @@ func processProgramBenchInstance(instance: JSONDict, outputDirectory: String, co
         _ = try createdEnvironment.execute(action: ["command": "git config user.name \"mini-swe-agent\" && git config user.email \"mini-swe-agent@proton.me\""])
         var agentConfig = instanceConfig.dictValue("agent")
         agentConfig["output_path"] = .string(instanceDirectory + "/\(id).traj.json")
-        let trackingAgent = ProgramBenchAgent(model: model, environment: createdEnvironment, progressManager: progress, instanceID: id, config: agentConfig)
+        let trackingAgent = ProgramBenchAgent(model: model, tools: [BashTool(environment: createdEnvironment)], progressManager: progress, instanceID: id, config: agentConfig)
         trackingAgent.extraTemplateVars = ["instance": .object(instance)]
         agent = trackingAgent
         let info = try trackingAgent.run()
@@ -194,9 +225,9 @@ func processProgramBenchInstance(instance: JSONDict, outputDirectory: String, co
         exitStatus = String(describing: type(of: error))
         extraInfo["exception_str"] = .string(String(describing: error))
     }
-    if let agent {
+    if let agent, let environment {
         do {
-            try ProgramBench.copySubmission(environment: agent.environment, destination: instanceDirectory + "/submission.tar.gz")
+            try copyProgramBenchSubmission(environment: environment, destination: instanceDirectory + "/submission.tar.gz")
         } catch {
             extraInfo["submission_copy_error"] = .string(String(describing: error))
         }

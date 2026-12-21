@@ -34,7 +34,9 @@ open class DefaultAgent {
     public var config: AgentConfig
     public var messages: [JSONDict] = []
     public let model: Model
-    public let environment: ExecutionEnvironment
+    public let tools: [Tool]
+    public let toolsByName: [String: Tool]
+    public let defaultToolName: String
     public var extraTemplateVars: JSONDict = [:]
     public var cost = 0.0
     public var callCount = 0
@@ -42,16 +44,20 @@ open class DefaultAgent {
     public let startTime = Date()
     open var typeName: String { "minisweagent.agents.default.DefaultAgent" }
 
-    public init(model: Model, environment: ExecutionEnvironment, config: JSONDict = [:]) {
+    public init(model: Model, tools: [Tool] = [], config: JSONDict = [:]) {
         self.model = model
-        self.environment = environment
+        self.tools = tools
+        var byName: [String: Tool] = [:]
+        for tool in tools { byName[tool.name] = tool }
+        toolsByName = byName
+        defaultToolName = tools.count == 1 ? tools[0].name : "bash"
         self.config = AgentConfig(config)
     }
 
     public func templateVars(additional: JSONDict = [:]) -> JSONDict {
         recursiveMerge(
             config.json,
-            environment.templateVars(),
+            Serializer.recursiveMerge(tools.map { $0.templateVars() }),
             model.templateVars(),
             [
                 "n_model_calls": .int(callCount),
@@ -135,16 +141,32 @@ open class DefaultAgent {
             throw AgentInterrupt.timeExceeded([interruptMessage(content: "TimeExceeded", status: "TimeExceeded")])
         }
         callCount += 1
-        let message = try model.query(messages: messages)
+        let message = try model.query(messages: messages, tools: tools)
         cost += jsonPath(message, "extra", "cost")?.double ?? 0
         addMessages([message])
         return message
     }
 
+    public func toolName(for action: JSONDict) -> String {
+        action["tool"]?.string ?? action["tool_name"]?.string ?? action["name"]?.string ?? defaultToolName
+    }
+
+    public func actionDescription(_ action: JSONDict) -> String {
+        if let command = action["command"]?.string { return command }
+        let encoded = (try? JSONValue.object(action).jsonString(pretty: false)) ?? "{}"
+        return "\(toolName(for: action)): \(encoded)"
+    }
+
+    open func execute(action: JSONDict) throws -> JSONDict {
+        let name = toolName(for: action)
+        guard let tool = toolsByName[name] else { throw MiniSWEError.processFailed("Unknown tool '\(name)'") }
+        return try tool.execute(action: action)
+    }
+
     open func executeActions(_ message: JSONDict) throws -> [JSONDict] {
         let actions = jsonPath(message, "extra", "actions")?.array?.compactMap(\.object) ?? []
         var outputs: [JSONDict] = []
-        for action in actions { outputs.append(try environment.execute(action: action)) }
+        for action in actions { outputs.append(try execute(action: action)) }
         return addMessages(try model.formatObservationMessages(message: message, outputs: outputs, templateVars: templateVars()))
     }
 
@@ -161,7 +183,7 @@ open class DefaultAgent {
             "messages": .array(messages.map(JSONValue.object)),
             "trajectory_format": "mini-swe-agent-1.1",
         ]
-        data = Serializer.recursiveMerge([data, model.serialize(), environment.serialize()] + extra)
+        data = Serializer.recursiveMerge([data, model.serialize()] + tools.map { $0.serialize() } + extra)
         return data
     }
 
@@ -196,9 +218,9 @@ open class InteractiveAgent: DefaultAgent {
     public var costLastConfirmed = 0.0
     public override var typeName: String { "minisweagent.agents.interactive.InteractiveAgent" }
 
-    public override init(model: Model, environment: ExecutionEnvironment, config: JSONDict = [:]) {
+    public override init(model: Model, tools: [Tool] = [], config: JSONDict = [:]) {
         interactiveConfig = InteractiveAgentConfig(config)
-        super.init(model: model, environment: environment, config: config)
+        super.init(model: model, tools: tools, config: config)
         syncConfig()
     }
 
@@ -270,8 +292,8 @@ open class InteractiveAgent: DefaultAgent {
         var outputs: [JSONDict] = []
         var pendingError: Error?
         do {
-            try askConfirmationOrInterrupt(actions.compactMap { $0["command"]?.string })
-            for action in actions { outputs.append(try environment.execute(action: action)) }
+            try askConfirmationOrInterrupt(actions.map(actionDescription))
+            for action in actions { outputs.append(try execute(action: action)) }
         } catch AgentInterrupt.submitted(let messages) {
             do {
                 try checkForNewTaskOrSubmit(messages)
@@ -356,39 +378,13 @@ open class InteractiveAgent: DefaultAgent {
     }
 }
 
-public enum EnvironmentFactory {
-    public static func environment(config input: JSONDict, defaultType: String = "") throws -> ExecutionEnvironment {
-        var config = input
-        let type = config.removeValue(forKey: "environment_class")?.string ?? defaultType
-        switch canonicalName(type) {
-        case "local": return LocalEnvironment(config: config)
-        case "docker": return try DockerEnvironment(config: config)
-        case "singularity": return try SingularityEnvironment(config: config)
-        case "bubblewrap": return try BubblewrapEnvironment(config: config)
-        case "seatbelt": return try SeatbeltEnvironment(config: config)
-        case "swerex_docker": return try SwerexDockerEnvironment(config: config)
-        case "swerex_modal": return try UnsupportedRemoteEnvironment(typeName: "minisweagent.environments.extra.swerex_modal.SwerexModalEnvironment", config: config)
-        case "contree": return try UnsupportedRemoteEnvironment(typeName: "minisweagent.environments.extra.contree.ContreeEnvironment", config: config)
-        default: throw MiniSWEError.unknownEnvironmentClass(type)
-        }
-    }
-
-    private static func canonicalName(_ spec: String) -> String {
-        if spec.isEmpty { return "local" }
-        if spec.contains(".") {
-            for name in ["swerex_docker", "swerex_modal", "bubblewrap", "singularity", "seatbelt", "contree", "docker", "local"] where spec.lowercased().contains(name) { return name }
-        }
-        return spec
-    }
-}
-
 public enum AgentFactory {
-    public static func agent(model: Model, environment: ExecutionEnvironment, config input: JSONDict, defaultType: String = "") throws -> DefaultAgent {
+    public static func agent(model: Model, tools: [Tool] = [], config input: JSONDict, defaultType: String = "") throws -> DefaultAgent {
         var config = input
         let type = config.removeValue(forKey: "agent_class")?.string ?? defaultType
         switch canonicalName(type) {
-        case "default": return DefaultAgent(model: model, environment: environment, config: config)
-        case "interactive", "": return InteractiveAgent(model: model, environment: environment, config: config)
+        case "default": return DefaultAgent(model: model, tools: tools, config: config)
+        case "interactive", "": return InteractiveAgent(model: model, tools: tools, config: config)
         default: throw MiniSWEError.unknownAgentClass(type)
         }
     }

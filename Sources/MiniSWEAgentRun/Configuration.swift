@@ -1,28 +1,6 @@
 import Foundation
+import MiniSWEAgent
 import Yams
-
-public protocol Model {
-    func query(messages: [JSONDict]) throws -> JSONDict
-    func formatMessage(_ fields: JSONDict) -> JSONDict
-    func formatObservationMessages(message: JSONDict, outputs: [JSONDict], templateVars: JSONDict?) throws -> [JSONDict]
-    func templateVars() -> JSONDict
-    func serialize() -> JSONDict
-    var modelName: String { get }
-}
-
-public protocol ExecutionEnvironment {
-    func execute(action: JSONDict, cwd: String, timeout: Int?) throws -> JSONDict
-    func templateVars() -> JSONDict
-    func serialize() -> JSONDict
-    func cleanup()
-}
-
-extension ExecutionEnvironment {
-    public func execute(action: JSONDict) throws -> JSONDict {
-        try execute(action: action, cwd: "", timeout: nil)
-    }
-    public func cleanup() {}
-}
 
 public enum YAMLLoader {
     public static func loadFile(_ path: String) throws -> JSONDict {
@@ -121,28 +99,4 @@ public enum ConfigurationResolver {
 
 public func getConfigFromSpec(_ spec: String) throws -> JSONDict {
     try ConfigurationResolver.configFromSpec(spec)
-}
-
-extension JSONDict {
-    public func stringValue(_ key: String, default defaultValue: String = "") -> String {
-        self[key]?.string ?? defaultValue
-    }
-    public func intValue(_ key: String, default defaultValue: Int = 0) -> Int {
-        self[key]?.int ?? defaultValue
-    }
-    public func doubleValue(_ key: String, default defaultValue: Double = 0) -> Double {
-        self[key]?.double ?? defaultValue
-    }
-    public func boolValue(_ key: String, default defaultValue: Bool = false) -> Bool {
-        self[key]?.bool ?? defaultValue
-    }
-    public func dictValue(_ key: String) -> JSONDict {
-        self[key]?.object ?? [:]
-    }
-    public func arrayValue(_ key: String) -> [JSONValue] {
-        self[key]?.array ?? []
-    }
-    public func stringArrayValue(_ key: String) -> [String] {
-        arrayValue(key).compactMap(\.string)
-    }
 }

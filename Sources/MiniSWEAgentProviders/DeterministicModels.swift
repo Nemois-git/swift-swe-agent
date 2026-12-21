@@ -1,5 +1,6 @@
 import Foundation
 import MiniSWEAgent
+import MiniSWEAgentTools
 
 public func makeOutput(content: String, actions: [JSONDict], cost: Double = 1.0) -> JSONDict {
     ["role": "assistant", "content": .string(content), "extra": .object(["actions": .array(actions.map(JSONValue.object)), "cost": .double(cost), "timestamp": .double(Date().timeIntervalSince1970)])]
@@ -64,7 +65,7 @@ public class DeterministicModel: Model {
         self.config = DeterministicModelConfig(config)
     }
 
-    public func query(messages: [JSONDict]) throws -> JSONDict {
+    public func query(messages: [JSONDict], tools: [Tool]) throws -> JSONDict {
         while true {
             currentIndex += 1
             guard config.outputs.indices.contains(currentIndex) else { throw MiniSWEError.processFailed("DeterministicModel exhausted its outputs") }

@@ -1,5 +1,8 @@
 import XCTest
 @testable import MiniSWEAgent
+import MiniSWEAgentRun
+import MiniSWEAgentEnvironments
+import MiniSWEAgentTools
 
 final class EnvironmentTests: XCTestCase {
     func testLocalEnvironmentExecutesInWorkingDirectoryWithEnvironment() throws {
@@ -35,7 +38,7 @@ final class EnvironmentTests: XCTestCase {
     }
 
     func testSubmissionRaisesSubmittedInterrupt() {
-        XCTAssertThrowsError(try LocalEnvironment().execute(action: ["command": "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && echo final answer"])) { error in
+        XCTAssertThrowsError(try BashTool(environment: LocalEnvironment()).execute(action: ["command": "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && echo final answer"])) { error in
             guard case AgentInterrupt.submitted(let messages) = error else { return XCTFail("wrong error \(error)") }
             XCTAssertEqual(jsonPath(messages[0], "extra", "exit_status")?.string, "Submitted")
             XCTAssertEqual(jsonPath(messages[0], "extra", "submission")?.string, "final answer\n")

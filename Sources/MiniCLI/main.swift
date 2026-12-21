@@ -1,6 +1,9 @@
 import Foundation
 import MiniSWEAgent
 import MiniSWEAgentProviders
+import MiniSWEAgentTools
+import MiniSWEAgentEnvironments
+import MiniSWEAgentRun
 
 loadGlobalConfiguration()
 
@@ -63,7 +66,7 @@ do {
     let model = try ModelFactory.model(config: config.dictValue("model"))
     let environment = try EnvironmentFactory.environment(config: config.dictValue("environment"), defaultType: "local")
     defer { environment.cleanup() }
-    let agent = try AgentFactory.agent(model: model, environment: environment, config: config.dictValue("agent"), defaultType: "interactive")
+    let agent = try AgentFactory.agent(model: model, tools: [BashTool(environment: environment)], config: config.dictValue("agent"), defaultType: "interactive")
     _ = try agent.run(task: task)
     print("Saved trajectory to '\(output)'")
 } catch {

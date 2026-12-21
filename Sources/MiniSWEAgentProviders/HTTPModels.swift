@@ -1,5 +1,6 @@
 import Foundation
 import MiniSWEAgent
+import MiniSWEAgentTools
 #if os(Linux)
 import FoundationNetworking
 #endif
@@ -197,7 +198,7 @@ open class HTTPModel: Model {
         return prepared
     }
 
-    func payload(messages: [JSONDict]) throws -> JSONDict {
+    func payload(messages: [JSONDict], tools: [Tool] = []) throws -> JSONDict {
         var base = recursiveMerge(config.modelKwargs, [
             "model": .string(wireModelName),
         ])
@@ -237,29 +238,36 @@ open class HTTPModel: Model {
             base["messages"] = .array(anthropicMessages)
             if !systemTexts.isEmpty { base["system"] = .string(systemTexts.joined(separator: "\n\n")) }
             base["max_tokens"] = base["max_tokens"] ?? 4096
-            base["tools"] = .array([[
-                "name": "bash", "description": "Execute a bash command",
-                "input_schema": jsonPath(bashTool, "function", "parameters") ?? .object([:]),
-            ]])
+            let anthropicTools = tools.compactMap { tool -> JSONValue? in
+                guard let schema = tool.chatCompletionSchema, let function = schema["function"]?.object else { return nil }
+                return .object([
+                    "name": function["name"] ?? .string(tool.name),
+                    "description": function["description"] ?? "",
+                    "input_schema": function["parameters"] ?? .object([:]),
+                ])
+            }
+            if !anthropicTools.isEmpty { base["tools"] = .array(anthropicTools) }
             let allowedKeys: Set<String> = ["model", "messages", "system", "max_tokens", "metadata", "stop_sequences", "temperature", "top_p", "top_k", "tools", "tool_choice", "thinking", "output_config", "service_tier"]
             return base.filter { allowedKeys.contains($0.key) }
         }
         if apiStyle == .responses {
             base["input"] = .array(messages.map(JSONValue.object))
-            base["tools"] = .array([.object(bashToolResponseAPI)])
+            let responseTools = tools.compactMap { $0.responseAPISchema.map(JSONValue.object) }
+            if !responseTools.isEmpty { base["tools"] = .array(responseTools) }
         } else {
             base["messages"] = .array(messages.map(JSONValue.object))
-            if parsingStyle == .toolcalls { base["tools"] = .array([.object(bashTool)]) }
+            let chatTools = tools.compactMap { $0.chatCompletionSchema.map(JSONValue.object) }
+            if parsingStyle == .toolcalls, !chatTools.isEmpty { base["tools"] = .array(chatTools) }
             if provider == .openrouter { base["usage"] = .object(["include": true]) }
         }
         return base
     }
 
-    private func performQuery(messages: [JSONDict]) throws -> JSONDict {
+    private func performQuery(messages: [JSONDict], tools: [Tool]) throws -> JSONDict {
         if apiKey.isEmpty {
             throw MiniSWEError.authenticationError("API key is missing. You can permanently set it with `mini-extra config set KEY VALUE`.")
         }
-        let result = try HTTPClient.postJSON(url: endpoint, payload: try payload(messages: messages), headers: headers())
+        let result = try HTTPClient.postJSON(url: endpoint, payload: try payload(messages: messages, tools: tools), headers: headers())
         if result.status == 401 || result.status == 403 {
             throw MiniSWEError.authenticationError("Authentication failed. You can permanently set your API key with `mini-extra config set KEY VALUE`.")
         }
@@ -299,19 +307,19 @@ open class HTTPModel: Model {
         ]
     }
 
-    open func query(messages: [JSONDict]) throws -> JSONDict {
+    open func query(messages: [JSONDict], tools: [Tool]) throws -> JSONDict {
         let prepared = prepareMessagesForAPI(messages)
         let response = try Retry.run(abortOn: { error in
             if case MiniSWEError.authenticationError = error { return true }
             return false
         }) {
-            try self.performQuery(messages: prepared)
+            try self.performQuery(messages: prepared, tools: tools)
         }
         let costOutput = try calculateCost(response)
         try globalModelStats.add(costOutput["cost"]?.double ?? 0)
         var actions: [JSONDict]
         do {
-            actions = try parseActions(response)
+            actions = try parseActions(response, tools: tools)
         } catch AgentInterrupt.formatError(let errorMessages) {
             var updated = errorMessages
             if !updated.isEmpty {
@@ -346,10 +354,10 @@ open class HTTPModel: Model {
         return ["cost": .double(cost)]
     }
 
-    private func parseActions(_ response: JSONDict) throws -> [JSONDict] {
+    private func parseActions(_ response: JSONDict, tools: [Tool]) throws -> [JSONDict] {
         if apiStyle == .responses {
             let output = response["output"]?.array?.compactMap(\.object) ?? []
-            return try ActionParsing.parseToolcallActionsResponse(output: output, formatErrorTemplate: config.formatErrorTemplate, templateKwargs: ["finish_reason": .string(ActionParsing.finishReasonFromResponsesAPI(response) ?? "")])
+            return try ActionParsing.parseToolcallActionsResponse(output: output, formatErrorTemplate: config.formatErrorTemplate, templateKwargs: ["finish_reason": .string(ActionParsing.finishReasonFromResponsesAPI(response) ?? "")], tools: tools)
         }
         let choice = response["choices"]?[0]?.object ?? [:]
         if parsingStyle == .text {
@@ -361,7 +369,7 @@ open class HTTPModel: Model {
             )
         }
         let toolCalls = jsonPath(choice, "message", "tool_calls")?.array?.compactMap(\.object) ?? []
-        return try ActionParsing.parseToolcallActions(toolCalls: toolCalls, formatErrorTemplate: config.formatErrorTemplate, templateKwargs: ["finish_reason": choice["finish_reason"] ?? .null])
+        return try ActionParsing.parseToolcallActions(toolCalls: toolCalls, formatErrorTemplate: config.formatErrorTemplate, templateKwargs: ["finish_reason": choice["finish_reason"] ?? .null], tools: tools)
     }
 
     open func formatMessage(_ fields: JSONDict) -> JSONDict {

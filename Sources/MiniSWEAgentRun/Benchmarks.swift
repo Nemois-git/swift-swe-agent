@@ -1,4 +1,5 @@
 import Foundation
+import MiniSWEAgent
 #if os(Linux)
 import FoundationNetworking
 #endif
@@ -76,10 +77,10 @@ open class ProgressTrackingAgent: DefaultAgent {
     public let instanceID: String
     public override var typeName: String { "minisweagent.run.benchmarks.utils.common.ProgressTrackingAgent" }
 
-    public init(model: Model, environment: ExecutionEnvironment, progressManager: RunBatchProgressManager, instanceID: String, config: JSONDict = [:]) {
+    public init(model: Model, tools: [Tool] = [], progressManager: RunBatchProgressManager, instanceID: String, config: JSONDict = [:]) {
         self.progressManager = progressManager
         self.instanceID = instanceID
-        super.init(model: model, environment: environment, config: config)
+        super.init(model: model, tools: tools, config: config)
     }
 
     open override func step() throws -> [JSONDict] {
@@ -127,22 +128,6 @@ public enum SWEBench {
         let id = instance["instance_id"]?.string ?? ""
         let compatible = id.replacingOccurrences(of: "__", with: "_1776_")
         return "docker.io/swebench/sweb.eval.x86_64.\(compatible):latest".lowercased()
-    }
-
-    public static func environment(config: JSONDict, instance: JSONDict) throws -> ExecutionEnvironment {
-        var environmentConfig = config.dictValue("environment")
-        let type = environmentConfig["environment_class"]?.string ?? "docker"
-        environmentConfig["environment_class"] = .string(type)
-        let image = dockerImageName(instance: instance)
-        if type == "docker" || type == "swerex_modal" { environmentConfig["image"] = .string(image) }
-        if type == "singularity" || type == "contree" { environmentConfig["image"] = .string("docker://" + image) }
-        let environment = try EnvironmentFactory.environment(config: environmentConfig)
-        if let startup = config.dictValue("run")["env_startup_command"]?.string, !startup.isEmpty {
-            let rendered = try renderTemplate(startup, variables: instance)
-            let output = try environment.execute(action: ["command": .string(rendered)])
-            if output["returncode"]?.int != 0 { throw MiniSWEError.processFailed("Error executing startup command: \(output)") }
-        }
-        return environment
     }
 
     public static func updatePredictionsFile(path: String, instanceID: String, modelName: String, result: String) throws {
@@ -275,15 +260,3 @@ private struct SeededGenerator: RandomNumberGenerator {
     }
 }
 
-public enum ProgramBench {
-    public static func copySubmission(environment: ExecutionEnvironment, destination: String, source: String = "/workspace") throws {
-        guard let docker = environment as? DockerEnvironment, let containerID = docker.containerID else {
-            throw MiniSWEError.unsupported("copySubmission requires a DockerEnvironment")
-        }
-        try FileManager.default.createDirectory(atPath: URL(fileURLWithPath: destination).deletingLastPathComponent().path, withIntermediateDirectories: true)
-        let containerTar = "/tmp/_submission.tar.gz"
-        _ = try docker.execute(action: ["command": .string("tar -czf \(containerTar) -C \(source) .")])
-        let result = try ProcessRunner.run([docker.config.executable, "cp", "\(containerID):\(containerTar)", destination], timeout: 120)
-        guard result.returncode == 0 else { throw MiniSWEError.processFailed(result.output) }
-    }
-}

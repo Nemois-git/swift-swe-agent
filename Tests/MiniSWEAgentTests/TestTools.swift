@@ -1,0 +1,22 @@
+import MiniSWEAgent
+
+struct EchoTool: Tool {
+    let name = "echo"
+    let chatCompletionSchema: JSONDict? = [
+        "type": "function",
+        "function": [
+            "name": "echo",
+            "description": "Echo text",
+            "parameters": ["type": "object", "properties": ["text": ["type": "string"]], "required": ["text"]],
+        ],
+    ]
+    let responseAPISchema: JSONDict? = ["type": "function", "name": "echo", "description": "Echo text", "parameters": ["type": "object"]]
+
+    func validate(action: JSONDict) throws {
+        guard action["text"]?.string != nil else { throw MiniSWEError.processFailed("Missing 'text' argument in echo tool call") }
+    }
+
+    func execute(action: JSONDict) throws -> JSONDict {
+        ["output": action["text"] ?? "", "returncode": 0, "exception_info": ""]
+    }
+}

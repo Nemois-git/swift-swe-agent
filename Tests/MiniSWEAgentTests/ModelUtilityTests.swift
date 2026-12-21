@@ -1,6 +1,9 @@
 import XCTest
 @testable import MiniSWEAgent
 @testable import MiniSWEAgentProviders
+import MiniSWEAgentTools
+import MiniSWEAgentEnvironments
+import MiniSWEAgentRun
 
 final class ModelUtilityTests: XCTestCase {
     func testMultimodalExpansionExtractsImageAndPreservesText() {
@@ -54,13 +57,30 @@ final class ModelUtilityTests: XCTestCase {
         XCTAssertEqual(ContentFormatting.contentString(withToolCall), "```\necho hi\n```")
     }
 
+    func testHTTPPayloadUsesProvidedCustomToolSchemas() throws {
+        let tool = EchoTool()
+        let model = LitellmModel(config: ["model_name": "openai/test", "model_kwargs": [:]])
+        let payload = try model.payload(messages: [["role": "user", "content": "hello"]], tools: [tool])
+        XCTAssertEqual(jsonPath(payload, "tools")?.array?.count, 1)
+        XCTAssertEqual(jsonPath(payload, "tools")?.array?[0]["function"]?["name"]?.string, "echo")
+
+        let anthropic = LitellmModel(config: ["model_name": "anthropic/claude-test", "model_kwargs": [:]])
+        let anthropicPayload = try anthropic.payload(messages: [["role": "user", "content": "hello"]], tools: [tool])
+        XCTAssertEqual(jsonPath(anthropicPayload, "tools")?.array?[0]["name"]?.string, "echo")
+        XCTAssertNotNil(jsonPath(anthropicPayload, "tools")?.array?[0]["input_schema"])
+
+        let responseModel = OpenRouterResponseModel(config: ["model_name": "openai/test", "model_kwargs": [:]])
+        let responsePayload = try responseModel.payload(messages: [], tools: [tool])
+        XCTAssertEqual(jsonPath(responsePayload, "tools")?.array?[0]["name"]?.string, "echo")
+    }
+
     func testDeterministicModelReplaysOutputsAndSkipsControlActions() throws {
         globalModelStats.reset()
         let model = DeterministicModel(config: ["outputs": .array([
             makeOutput(content: "sleep", actions: [["command": "/sleep 0.01"]]),
             makeOutput(content: "answer", actions: [["command": "echo hi"]], cost: 0.25),
         ].map(JSONValue.object)), "cost_per_call": 0.25])
-        let output = try model.query(messages: [])
+        let output = try model.query(messages: [], tools: [])
         XCTAssertEqual(output["content"]?.string, "answer")
         XCTAssertEqual(model.currentIndex, 1)
         XCTAssertEqual(globalModelStats.cost, 0.25, accuracy: 0.0001)
@@ -68,7 +88,7 @@ final class ModelUtilityTests: XCTestCase {
 
     func testDeterministicModelExhaustionThrows() {
         let model = DeterministicModel(config: ["outputs": .array([])])
-        XCTAssertThrowsError(try model.query(messages: []))
+        XCTAssertThrowsError(try model.query(messages: [], tools: []))
     }
 
     func testResponseAPIModelFormatsInputTextMessages() {

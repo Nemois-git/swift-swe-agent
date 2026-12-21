@@ -1,4 +1,5 @@
 import Foundation
+import MiniSWEAgent
 
 public let bashTool: JSONDict = [
     "type": "function",
@@ -77,7 +78,7 @@ public enum ActionParsing {
         }
     }
 
-    public static func parseToolcallActions(toolCalls: [JSONDict], formatErrorTemplate: String, templateKwargs: JSONDict = [:]) throws -> [JSONDict] {
+    public static func parseToolcallActions(toolCalls: [JSONDict], formatErrorTemplate: String, templateKwargs: JSONDict = [:], tools: [Tool] = []) throws -> [JSONDict] {
         func raiseFormatError(_ error: String, hasToolCalls: Bool) throws -> Never {
             let variables = recursiveMerge(templateKwargs, [
                 "error": .string(error),
@@ -94,6 +95,8 @@ public enum ActionParsing {
         if toolCalls.isEmpty {
             try raiseFormatError("No tool calls found in the response. Every response MUST include at least one tool call.", hasToolCalls: false)
         }
+        var toolsByName: [String: Tool] = [:]
+        for tool in tools { toolsByName[tool.name] = tool }
         var actions: [JSONDict] = []
         for toolCall in toolCalls {
             var errorMessageText = ""
@@ -108,13 +111,19 @@ public enum ActionParsing {
                 errorMessageText += "Error parsing tool call arguments: \(error.localizedDescription)."
             }
             let name = jsonPath(toolCall, "function", "name")?.string ?? toolCall["name"]?.string ?? ""
-            if name != "bash" { errorMessageText += "Unknown tool '\(name)'." }
-            if arguments["command"] == nil { errorMessageText += "Missing 'command' argument in bash tool call." }
+            if tools.isEmpty {
+                if name != "bash" { errorMessageText += "Unknown tool '\(name)'." }
+                if arguments["command"] == nil { errorMessageText += "Missing 'command' argument in bash tool call." }
+            } else if let tool = toolsByName[name] {
+                do { try tool.validate(action: arguments) } catch { errorMessageText += "\(error.localizedDescription)." }
+            } else {
+                errorMessageText += "Unknown tool '\(name)'."
+            }
             if !errorMessageText.isEmpty { try raiseFormatError(errorMessageText.trimmingCharacters(in: .whitespaces), hasToolCalls: true) }
-            actions.append([
-                "command": arguments["command"] ?? .string(""),
-                "tool_call_id": toolCall["id"] ?? toolCall["call_id"] ?? .null,
-            ])
+            var action = arguments
+            if name != "bash" { action["tool"] = .string(name) }
+            action["tool_call_id"] = toolCall["id"] ?? toolCall["call_id"] ?? .null
+            actions.append(action)
         }
         return actions
     }
@@ -145,7 +154,7 @@ public enum ActionParsing {
         return jsonPath(response, "incomplete_details", "reason")?.string == "max_output_tokens" ? "length" : response["status"]?.string
     }
 
-    public static func parseToolcallActionsResponse(output: [JSONDict], formatErrorTemplate: String, templateKwargs: JSONDict = [:]) throws -> [JSONDict] {
+    public static func parseToolcallActionsResponse(output: [JSONDict], formatErrorTemplate: String, templateKwargs: JSONDict = [:], tools: [Tool] = []) throws -> [JSONDict] {
         func errorMessage(_ text: String) -> JSONDict {
             [
                 "type": "message",
@@ -162,6 +171,8 @@ public enum ActionParsing {
         if toolCalls.isEmpty {
             try raiseFormatError("No tool calls found in the response. Every response MUST include at least one tool call.", hasToolCalls: false)
         }
+        var toolsByName: [String: Tool] = [:]
+        for tool in tools { toolsByName[tool.name] = tool }
         var actions: [JSONDict] = []
         for toolCall in toolCalls {
             var errorMessageText = ""
@@ -174,10 +185,20 @@ public enum ActionParsing {
             } catch {
                 errorMessageText += "Error parsing tool call arguments: \(error.localizedDescription)."
             }
-            if toolCall["name"]?.string != "bash" { errorMessageText += "Unknown tool '\(toolCall["name"]?.string ?? "")'." }
-            if arguments["command"] == nil { errorMessageText += "Missing 'command' argument in bash tool call." }
+            let name = toolCall["name"]?.string ?? ""
+            if tools.isEmpty {
+                if name != "bash" { errorMessageText += "Unknown tool '\(name)'." }
+                if arguments["command"] == nil { errorMessageText += "Missing 'command' argument in bash tool call." }
+            } else if let tool = toolsByName[name] {
+                do { try tool.validate(action: arguments) } catch { errorMessageText += "\(error.localizedDescription)." }
+            } else {
+                errorMessageText += "Unknown tool '\(name)'."
+            }
             if !errorMessageText.isEmpty { try raiseFormatError(errorMessageText.trimmingCharacters(in: .whitespaces), hasToolCalls: true) }
-            actions.append(["command": arguments["command"] ?? "", "tool_call_id": toolCall["call_id"] ?? toolCall["id"] ?? .null])
+            var action = arguments
+            if name != "bash" { action["tool"] = .string(name) }
+            action["tool_call_id"] = toolCall["call_id"] ?? toolCall["id"] ?? .null
+            actions.append(action)
         }
         return actions
     }

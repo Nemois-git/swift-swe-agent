@@ -72,18 +72,13 @@ public func interruptMessage(role: String = "exit", content: String, status: Str
     ]
 }
 
-public func checkSubmission(output: JSONDict) throws {
-    let raw = output["output"]?.string ?? ""
-    let lines = raw.drop(while: { $0 == " " || $0 == "\t" || $0 == "\r" || $0 == "\n" }).split(separator: "\n", omittingEmptySubsequences: false)
-    if let first = lines.first, first.trimmingCharacters(in: .whitespacesAndNewlines) == "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT", output["returncode"]?.int == 0 {
-        let submission = lines.dropFirst().joined(separator: "\n")
-        throw AgentInterrupt.submitted([interruptMessage(content: submission, status: "Submitted", submission: submission)])
-    }
-}
-
 public enum Serializer {
     public static func recursiveMerge(_ dictionaries: JSONDict?...) -> JSONDict {
         recursiveMerge(dictionaries)
+    }
+
+    public static func recursiveMerge(_ dictionaries: [JSONDict]) -> JSONDict {
+        recursiveMerge(dictionaries.map { Optional($0) })
     }
 
     public static func recursiveMerge(_ dictionaries: [JSONDict?]) -> JSONDict {

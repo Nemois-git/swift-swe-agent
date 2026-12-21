@@ -1,6 +1,9 @@
 import Foundation
 import MiniSWEAgent
 import MiniSWEAgentProviders
+import MiniSWEAgentTools
+import MiniSWEAgentEnvironments
+import MiniSWEAgentRun
 
 loadGlobalConfiguration()
 
@@ -28,7 +31,7 @@ do {
     let config = try getConfigFromSpec(ProcessInfo.processInfo.environment["MSWEA_DEFAULT_CONFIG_PATH"] ?? "default.yaml")
     let model = LitellmModel(config: ["model_name": .string(modelName)])
     let environment = LocalEnvironment()
-    let agent = DefaultAgent(model: model, environment: environment, config: config.dictValue("agent"))
+    let agent = DefaultAgent(model: model, tools: [BashTool(environment: environment)], config: config.dictValue("agent"))
     _ = try agent.run(task: task)
 } catch {
     CLIError.fail(error)

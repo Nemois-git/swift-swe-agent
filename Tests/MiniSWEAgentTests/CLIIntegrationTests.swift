@@ -1,5 +1,8 @@
 import XCTest
 @testable import MiniSWEAgent
+import MiniSWEAgentRun
+import MiniSWEAgentEnvironments
+import MiniSWEAgentTools
 
 final class CLIIntegrationTests: XCTestCase {
     private var packageRoot: String {

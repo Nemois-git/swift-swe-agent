@@ -1,4 +1,5 @@
 import Foundation
+import MiniSWEAgent
 
 public struct CLIOptions {
     public var values: [String: String] = [:]
