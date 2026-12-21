@@ -20,3 +20,12 @@ struct EchoTool: Tool {
         ["output": action["text"] ?? "", "returncode": 0, "exception_info": ""]
     }
 }
+
+final class EmptyModel: Model {
+    var modelName: String { "empty" }
+    func query(messages: [JSONDict], tools: [Tool]) throws -> JSONDict { [:] }
+    func formatMessage(_ fields: JSONDict) -> JSONDict { fields }
+    func formatObservationMessages(message: JSONDict, outputs: [JSONDict], templateVars: JSONDict?) throws -> [JSONDict] { [] }
+    func templateVars() -> JSONDict { [:] }
+    func serialize() -> JSONDict { [:] }
+}

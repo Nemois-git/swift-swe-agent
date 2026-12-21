@@ -3,8 +3,9 @@ import MiniSWEAgent
 
 final class MiniSWEAgentCoreOnlyTests: XCTestCase {
     func testCoreOnlyCustomModelAndToolCanDriveAgentLoopWithoutEnvironment() throws {
+        let model = CustomCoreModel()
         let agent = DefaultAgent(
-            model: CustomCoreModel(),
+            model: model,
             tools: [FinishTool()],
             config: ["system_template": "system", "instance_template": "task {{task}}"]
         )
@@ -12,6 +13,7 @@ final class MiniSWEAgentCoreOnlyTests: XCTestCase {
         XCTAssertEqual(result["exit_status"]?.string, "Submitted")
         XCTAssertEqual(result["submission"]?.string, "custom tool works")
         XCTAssertNil(jsonPath(agent.serialize(), "info", "config", "environment_type"))
+        XCTAssertEqual(model.queriedToolNames, [["finish"]])
     }
 }
 
@@ -25,10 +27,12 @@ private final class FinishTool: Tool {
 }
 
 private final class CustomCoreModel: Model {
+    var queriedToolNames: [[String]] = []
     var modelName: String { "custom-core-model" }
 
     func query(messages: [JSONDict], tools: [Tool]) throws -> JSONDict {
-        [
+        queriedToolNames.append(tools.map(\.name))
+        return [
             "role": "assistant",
             "content": "finish",
             "extra": ["actions": [["tool": "finish", "message": "custom tool works"]], "cost": 0.0],

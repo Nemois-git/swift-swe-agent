@@ -27,9 +27,22 @@ final class ActionParsingTests: XCTestCase {
             ["id": "call2", "function": ["name": "bash", "arguments": #"{"command":"echo two"}"#]],
         ]
         XCTAssertEqual(try ActionParsing.parseToolcallActions(toolCalls: toolCalls, formatErrorTemplate: "{{ error }}"), [
-            ["command": "echo one", "tool_call_id": "call1"],
-            ["command": "echo two", "tool_call_id": "call2"],
+            ["command": "echo one", "_mswea_tool": "bash", "_mswea_tool_call_id": "call1"],
+            ["command": "echo two", "_mswea_tool": "bash", "_mswea_tool_call_id": "call2"],
         ])
+    }
+
+    func testBashToolcallArgumentsCannotOverrideToolRouting() throws {
+        let parsed = try ActionParsing.parseToolcallActions(
+            toolCalls: [["id": "call1", "function": ["name": "bash", "arguments": #"{"command":"echo hi","name":"not-a-tool","tool":"not-a-tool"}"#]]],
+            formatErrorTemplate: "{{ error }}"
+        )
+        XCTAssertEqual(parsed[0]["_mswea_tool"]?.string, "bash")
+        XCTAssertEqual(parsed[0]["tool"]?.string, "not-a-tool")
+        XCTAssertEqual(parsed[0]["name"]?.string, "not-a-tool")
+        XCTAssertEqual(parsed[0]["command"]?.string, "echo hi")
+        let agent = DefaultAgent(model: EmptyModel(), tools: [])
+        XCTAssertEqual(agent.toolName(for: parsed[0]), "bash")
     }
 
     func testParseToolcallRejectsMissingUnknownAndMalformedCalls() {
@@ -53,7 +66,7 @@ final class ActionParsingTests: XCTestCase {
             formatErrorTemplate: "{{ error }}",
             tools: [tool]
         )
-        XCTAssertEqual(parsed, [["text": "hello", "tool": "echo", "tool_call_id": "call1"]])
+        XCTAssertEqual(parsed, [["text": "hello", "_mswea_tool": "echo", "_mswea_tool_call_id": "call1"]])
         XCTAssertThrowsError(try ActionParsing.parseToolcallActions(
             toolCalls: [["id": "call1", "function": ["name": "echo", "arguments": #"{"wrong":"hello"}"#]]],
             formatErrorTemplate: "{{ error }}",
@@ -80,7 +93,7 @@ final class ActionParsingTests: XCTestCase {
         let output: [JSONDict] = [[
             "type": "function_call", "call_id": "call1", "name": "bash", "arguments": #"{"command":"echo hi"}"#,
         ]]
-        XCTAssertEqual(try ActionParsing.parseToolcallActionsResponse(output: output, formatErrorTemplate: "{{ error }}"), [["command": "echo hi", "tool_call_id": "call1"]])
+        XCTAssertEqual(try ActionParsing.parseToolcallActionsResponse(output: output, formatErrorTemplate: "{{ error }}"), [["command": "echo hi", "_mswea_tool": "bash", "_mswea_tool_call_id": "call1"]])
         let observations = try ActionParsing.formatResponseAPIObservationMessages(
             actions: [["command": "echo hi", "tool_call_id": "call1"]],
             outputs: [["output": "hi", "returncode": 0, "exception_info": ""]],

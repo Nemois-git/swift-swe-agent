@@ -115,14 +115,14 @@ public enum ActionParsing {
                 if name != "bash" { errorMessageText += "Unknown tool '\(name)'." }
                 if arguments["command"] == nil { errorMessageText += "Missing 'command' argument in bash tool call." }
             } else if let tool = toolsByName[name] {
-                do { try tool.validate(action: arguments) } catch { errorMessageText += "\(error.localizedDescription)." }
+                do { try tool.validate(action: arguments) } catch { errorMessageText += "\(String(describing: error))." }
             } else {
                 errorMessageText += "Unknown tool '\(name)'."
             }
             if !errorMessageText.isEmpty { try raiseFormatError(errorMessageText.trimmingCharacters(in: .whitespaces), hasToolCalls: true) }
             var action = arguments
-            if name != "bash" { action["tool"] = .string(name) }
-            action["tool_call_id"] = toolCall["id"] ?? toolCall["call_id"] ?? .null
+            action["_mswea_tool"] = .string(name)
+            action["_mswea_tool_call_id"] = toolCall["id"] ?? toolCall["call_id"] ?? .null
             actions.append(action)
         }
         return actions
@@ -138,7 +138,7 @@ public enum ActionParsing {
                 "content": .string(try renderTemplate(observationTemplate, variables: variables)),
                 "extra": .object(observationExtra(output)),
             ]
-            if let id = action["tool_call_id"], !id.isNullish {
+            if let id = action["_mswea_tool_call_id"] ?? action["tool_call_id"], !id.isNullish {
                 message["tool_call_id"] = id
                 message["role"] = "tool"
             } else {
@@ -190,14 +190,14 @@ public enum ActionParsing {
                 if name != "bash" { errorMessageText += "Unknown tool '\(name)'." }
                 if arguments["command"] == nil { errorMessageText += "Missing 'command' argument in bash tool call." }
             } else if let tool = toolsByName[name] {
-                do { try tool.validate(action: arguments) } catch { errorMessageText += "\(error.localizedDescription)." }
+                do { try tool.validate(action: arguments) } catch { errorMessageText += "\(String(describing: error))." }
             } else {
                 errorMessageText += "Unknown tool '\(name)'."
             }
             if !errorMessageText.isEmpty { try raiseFormatError(errorMessageText.trimmingCharacters(in: .whitespaces), hasToolCalls: true) }
             var action = arguments
-            if name != "bash" { action["tool"] = .string(name) }
-            action["tool_call_id"] = toolCall["call_id"] ?? toolCall["id"] ?? .null
+            action["_mswea_tool"] = .string(name)
+            action["_mswea_tool_call_id"] = toolCall["call_id"] ?? toolCall["id"] ?? .null
             actions.append(action)
         }
         return actions
@@ -210,7 +210,7 @@ public enum ActionParsing {
         return try zip(actions, padded).map { action, output in
             let content = try renderTemplate(observationTemplate, variables: recursiveMerge(templateVars, ["output": .object(output)]))
             var message: JSONDict = ["extra": .object(observationExtra(output))]
-            if let id = action["tool_call_id"], !id.isNullish {
+            if let id = action["_mswea_tool_call_id"] ?? action["tool_call_id"], !id.isNullish {
                 message["type"] = "function_call_output"
                 message["call_id"] = id
                 message["output"] = .string(content)

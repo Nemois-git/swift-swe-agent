@@ -148,7 +148,7 @@ open class DefaultAgent {
     }
 
     public func toolName(for action: JSONDict) -> String {
-        action["tool"]?.string ?? action["tool_name"]?.string ?? action["name"]?.string ?? defaultToolName
+        action["_mswea_tool"]?.string ?? action["tool"]?.string ?? action["tool_name"]?.string ?? defaultToolName
     }
 
     public func actionDescription(_ action: JSONDict) -> String {
@@ -160,7 +160,10 @@ open class DefaultAgent {
     open func execute(action: JSONDict) throws -> JSONDict {
         let name = toolName(for: action)
         guard let tool = toolsByName[name] else { throw MiniSWEError.processFailed("Unknown tool '\(name)'") }
-        return try tool.execute(action: action)
+        var executionAction = action
+        executionAction.removeValue(forKey: "_mswea_tool")
+        executionAction.removeValue(forKey: "_mswea_tool_call_id")
+        return try tool.execute(action: executionAction)
     }
 
     open func executeActions(_ message: JSONDict) throws -> [JSONDict] {

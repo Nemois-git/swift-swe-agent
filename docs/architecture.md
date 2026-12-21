@@ -20,7 +20,7 @@ Dependencies point inward: tools and environments depend only on core, providers
 - `DefaultAgent` alternates model calls and tool execution until submission, interruption, or a cost/step/time limit.
 - `InteractiveAgent` adds human, confirmation, and YOLO interaction modes.
 
-A downstream package can implement `Model` and `Tool` using only `MiniSWEAgent`; no filesystem, shell, Docker, or provider dependency is required. The agent passes its tool list to the model on every query, so provider implementations can advertise custom tool schemas and parse custom function calls. Actions select a tool with a `tool`, `tool_name`, or `name` field. When an agent has exactly one tool, untagged actions default to that tool; otherwise they default to `bash` for compatibility.
+A downstream package can implement `Model` and `Tool` using only `MiniSWEAgent`; no filesystem, shell, Docker, or provider dependency is required. The agent passes its tool list to the model on every query, so provider implementations can advertise custom tool schemas and parse custom function calls. Actions select a tool with a `tool` or `tool_name` field. When an agent has exactly one tool, untagged actions default to that tool; otherwise they default to `bash` for compatibility.
 
 ## Bash and environments
 
