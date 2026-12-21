@@ -106,6 +106,7 @@ nav:
       - "SingularityEnvironment": "reference/environments/singularity.md"
       - "SwerexDockerEnvironment": "reference/environments/swerex_docker.md"
       - "BubblewrapEnvironment": "reference/environments/bubblewrap.md"
+      - "SeatbeltEnvironment": "reference/environments/seatbelt.md"
       - "ContreeEnvironment": "reference/environments/contree.md"
       - "SwerexModalEnvironment": "reference/environments/swerex_modal.md"
     - Run Scripts:
