@@ -101,12 +101,16 @@ public enum ProcessRunner {
                     childPID = fork()
                     if childPID == 0 {
                         if newSession { _ = setsid() }
-                        if !cwd.isEmpty { _ = chdir(workingDirectory) }
                         let descriptor = open(output, O_WRONLY | O_CREAT | O_TRUNC, 0o600)
                         if descriptor >= 0 {
                             dup2(descriptor, STDOUT_FILENO)
                             dup2(descriptor, STDERR_FILENO)
                             close(descriptor)
+                        }
+                        if !cwd.isEmpty, chdir(workingDirectory) != 0 {
+                            let message = "minisweagent: failed to change working directory\n"
+                            message.withCString { _ = write(STDERR_FILENO, $0, strlen($0)) }
+                            _exit(126)
                         }
                         execve(executablePath, &argv, &envp)
                         _exit(127)

@@ -13,6 +13,13 @@ final class EnvironmentTests: XCTestCase {
         XCTAssertEqual(output["exception_info"]?.string, "")
     }
 
+    func testProcessFailsInsteadOfRunningInWrongDirectory() throws {
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent("mswea-missing-\(UUID().uuidString)").path
+        let result = try ProcessRunner.runShell("pwd", cwd: missing, timeout: 2)
+        XCTAssertEqual(result.returncode, 126)
+        XCTAssertFalse(result.output.contains(FileManager.default.currentDirectoryPath))
+    }
+
     func testLocalEnvironmentCapturesNonzeroExit() throws {
         let output = try LocalEnvironment().execute(action: ["command": "echo err && exit 7"])
         XCTAssertEqual(output["returncode"]?.int, 7)
