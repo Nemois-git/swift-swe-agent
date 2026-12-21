@@ -1,4 +1,5 @@
 import Foundation
+import MiniSWEAgent
 
 public class RouletteModel: Model {
     public struct Config {

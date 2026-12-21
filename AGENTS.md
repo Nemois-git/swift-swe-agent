@@ -7,7 +7,8 @@ separate from the CLI executables.
 ```text
 Sources/MiniSWEAgent/Agents         # Agent control flow and interactive behavior
 Sources/MiniSWEAgent/Environments   # Local and sandboxed command execution
-Sources/MiniSWEAgent/Models         # Model interfaces and implementations
+Sources/MiniSWEAgent/Models         # Shared model parsing and utilities
+Sources/MiniSWEAgentProviders       # Model implementations and provider adapters
 Sources/MiniSWEAgent/Run            # Shared CLI, inspector, and benchmark support
 Sources/MiniSWEAgent/Utils          # Configuration, JSON, templating, serialization
 Sources/MiniCLI                     # mini executable
@@ -34,7 +35,8 @@ alternate implementations can be selected through configuration.
 8. Prefer editing existing files and following surrounding style.
 9. In most cases, avoid initializing variables only to pass them to a function;
    pass the expression directly.
-10. Keep CLI executables thin. Reusable behavior belongs in `MiniSWEAgent`.
+10. Keep CLI executables thin. Reusable core behavior belongs in `MiniSWEAgent`;
+    reusable provider/model implementations belong in `MiniSWEAgentProviders`.
 
 ## Test style
 

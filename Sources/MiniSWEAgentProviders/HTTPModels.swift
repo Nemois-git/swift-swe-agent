@@ -1,4 +1,5 @@
 import Foundation
+import MiniSWEAgent
 #if os(Linux)
 import FoundationNetworking
 #endif

@@ -1,4 +1,5 @@
 import Foundation
+import MiniSWEAgent
 
 public func makeOutput(content: String, actions: [JSONDict], cost: Double = 1.0) -> JSONDict {
     ["role": "assistant", "content": .string(content), "extra": .object(["actions": .array(actions.map(JSONValue.object)), "cost": .double(cost), "timestamp": .double(Date().timeIntervalSince1970)])]

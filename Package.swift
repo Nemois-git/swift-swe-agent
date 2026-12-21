@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.macOS(.v13)],
     products: [
         .library(name: "MiniSWEAgent", targets: ["MiniSWEAgent"]),
+        .library(name: "MiniSWEAgentProviders", targets: ["MiniSWEAgentProviders"]),
         .executable(name: "mini", targets: ["MiniCLI"]),
         .executable(name: "mini-extra", targets: ["MiniExtraCLI"]),
         .executable(name: "mini-hello-world", targets: ["MiniHelloWorldCLI"]),
@@ -19,9 +20,11 @@ let package = Package(
             dependencies: [.product(name: "Yams", package: "Yams")],
             resources: [.copy("Resources/config")]
         ),
-        .executableTarget(name: "MiniCLI", dependencies: ["MiniSWEAgent"]),
-        .executableTarget(name: "MiniExtraCLI", dependencies: ["MiniSWEAgent"]),
-        .executableTarget(name: "MiniHelloWorldCLI", dependencies: ["MiniSWEAgent"]),
-        .testTarget(name: "MiniSWEAgentTests", dependencies: ["MiniSWEAgent"]),
+        .target(name: "MiniSWEAgentProviders", dependencies: ["MiniSWEAgent"]),
+        .executableTarget(name: "MiniCLI", dependencies: ["MiniSWEAgent", "MiniSWEAgentProviders"]),
+        .executableTarget(name: "MiniExtraCLI", dependencies: ["MiniSWEAgent", "MiniSWEAgentProviders"]),
+        .executableTarget(name: "MiniHelloWorldCLI", dependencies: ["MiniSWEAgent", "MiniSWEAgentProviders"]),
+        .testTarget(name: "MiniSWEAgentTests", dependencies: ["MiniSWEAgent", "MiniSWEAgentProviders"]),
+        .testTarget(name: "MiniSWEAgentCoreOnlyTests", dependencies: ["MiniSWEAgent"]),
     ]
 )

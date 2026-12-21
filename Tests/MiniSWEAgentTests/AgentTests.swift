@@ -1,5 +1,6 @@
 import XCTest
 @testable import MiniSWEAgent
+@testable import MiniSWEAgentProviders
 
 final class AgentTests: XCTestCase {
     private func deterministicOutputs() -> [JSONDict] {

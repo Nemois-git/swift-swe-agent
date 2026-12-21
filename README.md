@@ -50,14 +50,18 @@ Use `mini-extra config setup` for the interactive setup flow.
 
 ## Architecture
 
-The core is a standalone Swift library target; the executables are thin clients
-that depend on it.
+The core is a standalone Swift library target with no dependency on provider
+implementations: downstream packages can implement the public `Model` or
+`ExecutionEnvironment` protocols using only `MiniSWEAgent`. Optional provider/model
+implementations are a second library target, and the executables are thin clients
+that depend on both.
 
 | Path | Purpose |
 | --- | --- |
 | `Sources/MiniSWEAgent/Agents` | Agent control flow, including interactive mode |
 | `Sources/MiniSWEAgent/Environments` | Local and sandboxed command execution |
-| `Sources/MiniSWEAgent/Models` | Model protocols, providers, deterministic models, parsing utilities |
+| `Sources/MiniSWEAgent/Models` | Model parsing and shared model utilities |
+| `Sources/MiniSWEAgentProviders` | Deterministic, meta, LiteLLM/OpenRouter/Portkey/Requesty model implementations and factory |
 | `Sources/MiniSWEAgent/Run` | Shared CLI, inspector, and benchmark support |
 | `Sources/MiniSWEAgent/Utils` | Configuration, JSON, templating, logging, serialization |
 | `Sources/MiniCLI` | `mini` executable |
@@ -69,6 +73,7 @@ Swift library example:
 
 ```swift
 import MiniSWEAgent
+import MiniSWEAgentProviders
 
 let model = try ModelFactory.model(config: [
     "model_class": "litellm",
