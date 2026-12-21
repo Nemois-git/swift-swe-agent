@@ -84,6 +84,20 @@ final class EnvironmentTests: XCTestCase {
         XCTAssertEqual(environment.containerID, "container123")
     }
 
+    func testDockerStartupTimeoutRemovesTemporaryErrorFile() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("mswea-slow-docker-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let executable = directory.appendingPathComponent("docker")
+        try "#!/bin/sh\nsleep 5\n".write(to: executable, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+        let temporary = FileManager.default.temporaryDirectory.path
+        let before = try FileManager.default.contentsOfDirectory(atPath: temporary).filter { $0.hasPrefix("minisweagent-docker-error-") }
+        XCTAssertThrowsError(try DockerEnvironment(config: ["image": "unused", "executable": .string(executable.path), "pull_timeout": 1]))
+        let after = try FileManager.default.contentsOfDirectory(atPath: temporary).filter { $0.hasPrefix("minisweagent-docker-error-") }
+        XCTAssertEqual(after, before)
+    }
+
     func testDockerEnvironmentIfDockerAndAlpineAreAvailable() throws {
         guard (try? ProcessRunner.run(["docker", "info"], timeout: 10))?.returncode == 0,
               (try? ProcessRunner.run(["docker", "image", "inspect", "alpine:3.20"], timeout: 10))?.returncode == 0 else {
