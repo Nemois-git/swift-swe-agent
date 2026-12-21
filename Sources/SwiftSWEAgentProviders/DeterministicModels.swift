@@ -62,11 +62,13 @@ public struct DeterministicModelConfig {
 
 public class DeterministicModel: Model {
     public let config: DeterministicModelConfig
+    private let modelStats: GlobalModelStats
     public private(set) var currentIndex = -1
     public var modelName: String { config.modelName }
 
-    public init(config: JSONDict) {
+    public init(config: JSONDict, modelStats: GlobalModelStats = .shared) {
         self.config = DeterministicModelConfig(config)
+        self.modelStats = modelStats
     }
 
     public func query(messages: [JSONDict], tools: [Tool]) throws -> JSONDict {
@@ -75,7 +77,7 @@ public class DeterministicModel: Model {
             guard config.outputs.indices.contains(currentIndex) else { throw MiniSWEError.processFailed("DeterministicModel exhausted its outputs") }
             let output = config.outputs[currentIndex]
             if try processTestActions(jsonPath(output, "extra", "actions")?.array?.compactMap(\.object) ?? []) { continue }
-            try globalModelStats.add(config.costPerCall)
+            try modelStats.add(config.costPerCall)
             return output
         }
     }

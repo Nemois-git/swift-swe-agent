@@ -2,10 +2,12 @@
 // Copyright (c) 2026 Jeongcheol Kim
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
-import XCTest
+import Testing
 import SwiftSWEAgent
 
-final class SwiftSWEAgentCoreOnlyTests: XCTestCase {
+@Suite(.serialized)
+struct SwiftSWEAgentCoreOnlyTests {
+    @Test
     func testCoreOnlyCustomModelAndToolCanDriveAgentLoopWithoutEnvironment() throws {
         let model = CustomCoreModel()
         let agent = DefaultAgent(
@@ -14,10 +16,10 @@ final class SwiftSWEAgentCoreOnlyTests: XCTestCase {
             config: ["system_template": "system", "instance_template": "task {{task}}"]
         )
         let result = try agent.run(task: "demo")
-        XCTAssertEqual(result["exit_status"]?.string, "Submitted")
-        XCTAssertEqual(result["submission"]?.string, "custom tool works")
-        XCTAssertNil(jsonPath(agent.serialize(), "info", "config", "environment_type"))
-        XCTAssertEqual(model.queriedToolNames, [["finish"]])
+        #expect(result["exit_status"]?.string == "Submitted")
+        #expect(result["submission"]?.string == "custom tool works")
+        #expect(jsonPath(agent.serialize(), "info", "config", "environment_type") == nil)
+        #expect(model.queriedToolNames == [["finish"]])
     }
 }
 
