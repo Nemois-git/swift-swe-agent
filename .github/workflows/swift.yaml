@@ -1,0 +1,58 @@
+name: Swift
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.1"
+      - name: Run tests
+        run: swift test
+      - name: Build release executables
+        run: swift build -c release
+      - name: Run deterministic CLI smoke test
+        shell: bash
+        run: |
+          cat > /tmp/mswea-ci.yaml <<'YAML'
+          agent:
+            system_template: system
+            instance_template: task {{task}}
+            mode: yolo
+            confirm_exit: false
+          environment:
+            timeout: 5
+          model:
+            model_class: deterministic
+            outputs:
+              - role: assistant
+                content: run hello
+                extra:
+                  actions:
+                    - command: printf hello
+                  cost: 0.1
+              - role: assistant
+                content: finish
+                extra:
+                  actions:
+                    - command: echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && echo done
+                  cost: 0.1
+          YAML
+          MSWEA_CONFIGURED=true .build/release/mini \
+            -c /tmp/mswea-ci.yaml \
+            -t 'demo task' \
+            -y -m deterministic \
+            -o /tmp/mswea-ci.traj.json
+          test -s /tmp/mswea-ci.traj.json
+          .build/release/mini-extra inspect /tmp/mswea-ci.traj.json | grep 'exit_status: Submitted'

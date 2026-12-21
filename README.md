@@ -1,194 +1,144 @@
-<div align="center">
-<a href="https://mini-swe-agent.com/latest/"><img src="https://github.com/SWE-agent/mini-swe-agent/raw/main/docs/assets/mini-swe-agent-banner.svg" alt="mini-swe-agent banner" style="height: 7em"/></a>
-</div>
+# mini-swe-agent (Swift)
 
-# The minimal AI software engineering agent
+`mini-swe-agent` is a deliberately small software-engineering agent. The agent
+uses only Bash, keeps a completely linear message history, and executes every
+action as an independent process. This repository is maintained by Nemois as a Swift rewrite of the
+original Python project. It remains available under the upstream MIT License,
+with the original copyright and permission notices preserved in
+[LICENSE.md](LICENSE.md).
 
-📣 [mini-swe-agent now powers Ramp SWE-Bench](https://labs.ramp.com/swebench)<br/>
-📣 [mini-swe-agent beats Claude Code and Codex on DeepSWE](https://deepswe.datacurve.ai/blog#evaluation-harness)<br/>
-📣 [Run mini-swe-agent on our new & extremely challenging benchmark, ProgramBench](https://mini-swe-agent.com/latest/usage/programbench/)<br/>
-📣 [New tutorial on building minimal AI agents](https://minimal-agent.com/)
+## Requirements
 
-[![Docs](https://img.shields.io/badge/Docs-green?style=for-the-badge&logo=materialformkdocs&logoColor=white)](https://mini-swe-agent.com/latest/)
-[![Slack](https://img.shields.io/badge/Slack-4A154B?style=for-the-badge&logo=slack&logoColor=white)](https://join.slack.com/t/swe-bench/shared_invite/zt-36pj9bu5s-o3_yXPZbaH2wVnxnss1EkQ)
-[![PyPI - Version](https://img.shields.io/pypi/v/mini-swe-agent?style=for-the-badge&logo=python&logoColor=white&labelColor=black&color=deeppink)](https://pypi.org/project/mini-swe-agent/)
+- Swift 6.1 or newer
+- Linux or macOS
+- Bash for local execution
+- Docker, Podman, Singularity/Apptainer, Bubblewrap, or Seatbelt only when using
+  the corresponding environment backend
 
-> [!WARNING]
-> This is **mini-swe-agent v2**. Read the [migration guide](https://mini-swe-agent.com/latest/advanced/v2_migration/). For the previous version, check out the [v1 branch](https://github.com/SWE-agent/mini-swe-agent/tree/v1).
-
-In 2024, we built [SWE-bench](https://github.com/swe-bench/SWE-bench) & [SWE-agent](https://github.com/swe-agent/swe-agent) and helped kickstart the coding agent revolution.
-
-We now ask: **What if our agent was 100x simpler, and still worked nearly as well?**
-
-`mini` is
-
-- **Widely adopted**: Used by Meta, NVIDIA, Essential AI, IBM, Nebius, Anyscale, Princeton University, Stanford University, and many more.
-- **Minimal**: Just some 100 lines of python for the [agent class](https://github.com/SWE-agent/mini-swe-agent/blob/main/src/minisweagent/agents/default.py) (and a bit more for the [environment](https://github.com/SWE-agent/mini-swe-agent/blob/main/src/minisweagent/environments/local.py),
-[model](https://github.com/SWE-agent/mini-swe-agent/blob/main/src/minisweagent/models/litellm_model.py), and [run script](https://github.com/SWE-agent/mini-swe-agent/blob/main/src/minisweagent/run/hello_world.py)) — no fancy dependencies!
-- **Performant:** Scores >74% on the [SWE-bench verified benchmark](https://www.swebench.com/); starts much faster than Claude Code
-- **Deployable:** Supports **local environments**, **docker/podman**, **singularity/apptainer**, **bublewrap**, **contree**, and more
-- **Compatible:** Supports all models via **litellm**, **openrouter**, **portkey**, and more. Support for `/completion` and `/response` endpoints, interleaved thinking etc.
-- Built by the Princeton & Stanford team behind [SWE-bench](https://swebench.com), [SWE-agent](https://swe-agent.com), and more
-- **Tested:** [![Codecov](https://img.shields.io/codecov/c/github/swe-agent/mini-swe-agent?style=flat-square)](https://codecov.io/gh/SWE-agent/mini-swe-agent)
-
-<details>
-
-<summary>More motivation (for research)</summary>
-
-[SWE-agent](https://swe-agent.com/latest/) jump-started the development of AI agents in 2024. Back then, we placed a lot of emphasis on tools and special interfaces for the agent.
-However, one year later, as LMs have become more capable, a lot of this is not needed at all to build a useful agent!
-In fact, the `mini` agent
-
-- **Does not have any tools other than bash** — it doesn't even need to use the tool-calling interface of the LMs.
-  This means that you can run it with literally any model. When running in sandboxed environments you also don't need to take care
-  of installing a single package — all it needs is bash.
-- **Has a completely linear history** — every step of the agent just appends to the messages and that's it.
-  So there's no difference between the trajectory and the messages that you pass on to the LM.
-  Great for debugging & fine-tuning.
-- **Executes actions with `subprocess.run`** — every action is completely independent (as opposed to keeping a stateful shell session running).
-  This makes it trivial to execute the actions in sandboxes (literally just switch out `subprocess.run` with `docker exec`) and to
-  scale up effortlessly. Seriously, this is [a big deal](https://mini-swe-agent.com/latest/faq/#why-no-shell-session), trust me.
-
-This makes it perfect as a baseline system and for a system that puts the language model (rather than
-the agent scaffold) in the middle of our attention.
-You can see the result on the [SWE-bench (bash only)](https://www.swebench.com/) leaderboard, that evaluates the performance of different LMs with `mini`.
-
-</details>
-
-<details>
-<summary>More motivation (as a tool)</summary>
-
-Some agents are overfitted research artifacts. Others are UI-heavy frontend monsters.
-
-The `mini` agent wants to be a hackable tool, not a black box.
-
-- **Simple** enough to understand at a glance
-- **Convenient** enough to use in daily workflows
-- **Flexible** to extend
-
-Unlike other agents (including our own [swe-agent](https://swe-agent.com/latest/)), it is radically simpler, because it:
-
-- **Does not have any tools other than bash** — it doesn't even need to use the tool-calling interface of the LMs.
-  Instead of implementing custom tools for every specific thing the agent might want to do, the focus is fully on the LM utilizing the shell to its full potential.
-  Want it to do something specific like opening a PR?
-  Just tell the LM to figure it out rather than spending time to implement it in the agent.
-- **Executes actions with `subprocess.run`** — every action is completely independent (as opposed to keeping a stateful shell session running).
-  This is [a big deal](https://mini-swe-agent.com/latest/faq/#why-no-shell-session) for the stability of the agent, trust me.
-- **Has a completely linear history** — every step of the agent just appends to the messages that are passed to the LM in the next step and that's it.
-  This is great for debugging and understanding what the LM is prompted with.
-
-</details>
-
-<details>
-<summary>Should I use SWE-agent or mini-SWE-agent?</summary>
-
-You should consider `mini-swe-agent` your default choice.
-In particular, you should use `mini-swe-agent` if
-
-- You want a quick command line tool that works locally
-- You want an agent with a very simple control flow
-- You want even faster, simpler & more stable sandboxing & benchmark evaluations
-- You are doing FT or RL and don't want to overfit to a specific agent scaffold
-
-You should use `swe-agent` if
-
-- You want to experiment with different sets of tools, each with their own interface
-- You want to experiment with different history processors
-
-What you get with both
-
-- Excellent performance on SWE-Bench
-- A trajectory browser
-
-</details>
-
-<table>
-<tr>
-<td width="50%">
-<a href="https://mini-swe-agent.com/latest/usage/mini/"><strong>CLI</strong></a> (<code>mini</code>)
-</td>
-<td>
-<a href="https://mini-swe-agent.com/latest/usage/swebench/"><strong>Batch inference</strong></a>
-</td>
-</tr>
-<tr>
-<td width="50%">
-
-![mini](https://github.com/SWE-agent/swe-agent-media/blob/main/media/mini/gif/mini.gif?raw=true)
-
-</td>
-<td>
-
-![swebench](https://github.com/SWE-agent/swe-agent-media/blob/main/media/mini/gif/swebench.gif?raw=true)
-
-</td>
-</tr>
-<tr>
-<td>
-<a href="https://mini-swe-agent.com/latest/usage/inspector/"><strong>Trajectory browser</strong></a>
-</td>
-<td>
-<a href="https://mini-swe-agent.com/latest/advanced/cookbook/"><strong>Python bindings</strong></a>
-</td>
-</tr>
-<tr>
-<td>
-
-![inspector](https://github.com/SWE-agent/swe-agent-media/blob/main/media/mini/gif/inspector.gif?raw=true)
-
-</td>
-<td>
-
-```python
-agent = DefaultAgent(
-    LitellmModel(model_name=...),
-    LocalEnvironment(),
-)
-agent.run("Write a sudoku game")
-```
-
-</td>
-</tr>
-</table>
-
-## Let's get started!
-
-**Option 1:** If you just want to try out the CLI (package installed in anonymous virtual environment)
+## Build and test
 
 ```bash
-pip install uv && uvx mini-swe-agent
-# or
-pip install pipx && pipx ensurepath && pipx run mini-swe-agent
+swift build
+swift test
+swift build -c release
 ```
 
-**Option 2:** Install CLI & python bindings in current environment
+Release executables are written to `.build/release/`:
+
+- `mini` — main interactive CLI
+- `mini-extra` — configuration, trajectory inspection, and benchmark commands
+- `mini-hello-world` — minimal example entry point
+
+For example:
 
 ```bash
-pip install mini-swe-agent
-mini  # run the CLI
+cp .build/release/mini .build/release/mini-extra ~/.local/bin/
 ```
 
-**Option 3:** Install from source (developer setup)
+## Quick start
+
+Configure a model and provider key:
 
 ```bash
-git clone https://github.com/SWE-agent/mini-swe-agent.git
-cd mini-swe-agent && pip install -e .
-mini  # run the CLI
+mini-extra config set MSWEA_MODEL_NAME anthropic/claude-sonnet-4-5
+mini-extra config set ANTHROPIC_API_KEY '<your-key>'
+mini -t 'Create a small Swift hello-world program'
 ```
 
-Read more in our [documentation](https://mini-swe-agent.com/latest/):
+The global configuration file is `~/.config/mini-swe-agent/.env` by default.
+Use `mini-extra config setup` for the interactive setup flow.
 
-* [Quick start guide](https://mini-swe-agent.com/latest/quickstart/)
-* [Using the `mini` CLI](https://mini-swe-agent.com/latest/usage/mini/)
-* [Global configuration](https://mini-swe-agent.com/latest/advanced/global_configuration/)
-* [Yaml configuration files](https://mini-swe-agent.com/latest/advanced/yaml_configuration/)
-* [Power up with the cookbook](https://mini-swe-agent.com/latest/advanced/cookbook/)
-* [FAQ](https://mini-swe-agent.com/latest/faq/)
-* [Contribute!](https://mini-swe-agent.com/latest/contributing/)
+## Architecture
+
+`MiniSWEAgent` is the protocol-centered core target: downstream packages can implement custom `Model` and `Tool` types using only that library, with no filesystem, Docker, or provider dependency. The agent passes the configured tools to model implementations so custom tool schemas can be advertised to providers. Bash tools, execution environments, model providers, and run utilities are optional separate targets composed by the executables.
+
+| Path | Purpose |
+| --- | --- |
+| `Sources/MiniSWEAgent/Agents` | Agent control flow, including interactive mode |
+| `Sources/MiniSWEAgent/Models` | Shared model interfaces and utilities |
+| `Sources/MiniSWEAgent/Utils` | Core protocols, JSON, templating, logging, serialization |
+| `Sources/MiniSWEAgentTools` | Bash tool, tool schemas, action parsing, submission handling |
+| `Sources/MiniSWEAgentEnvironments` | Local and sandboxed command execution |
+| `Sources/MiniSWEAgentProviders` | Deterministic, meta, LiteLLM/OpenRouter/Portkey/Requesty model implementations and factory |
+| `Sources/MiniSWEAgentRun` | YAML configuration, shared CLI, inspector, and benchmark support |
+| `Sources/MiniCLI` | `mini` executable |
+| `Sources/MiniExtraCLI` | `mini-extra` executable |
+| `Sources/MiniHelloWorldCLI` | `mini-hello-world` executable |
+| `Tests/MiniSWEAgentTests` | XCTest suite |
+| `Tests/MiniSWEAgentCoreOnlyTests` | Core-only custom model/tool integration test |
+
+Swift library example:
+
+```swift
+import MiniSWEAgent
+import MiniSWEAgentEnvironments
+import MiniSWEAgentProviders
+import MiniSWEAgentTools
+
+let model = try ModelFactory.model(config: [
+    "model_class": "litellm",
+    "model_name": "anthropic/claude-sonnet-4-5",
+])
+let environment = LocalEnvironment()
+let agent = DefaultAgent(model: model, tools: [BashTool(environment: environment)])
+let result = try agent.run(task: "Write a sudoku game")
+```
+
+## Configuration
+
+Built-in YAML configurations are packaged with the library. Select or override
+them with repeated `-c/--config` arguments:
+
+```bash
+mini -c mini.yaml -c model.model_kwargs.temperature=0.2 -t 'Fix this bug'
+```
+
+Configuration specs can be file paths, bundled config names, or `key=value`
+assignments. Later specs recursively override earlier specs.
+
+## Benchmarks
+
+```bash
+mini-extra swebench-single --subset lite --split dev --instance 0 -m <model>
+mini-extra swebench --subset lite --split dev -o results -w 4 -m <model>
+```
+
+SWE-bench instances can be loaded from the Hugging Face rows API or from local
+JSON/JSONL files. ProgramBench accepts a local JSON/JSONL instance file.
+
+## Compatibility notes
+
+This is a source-level Swift rewrite rather than a wrapper around the Python
+implementation. Most core behavior is preserved, but there are deliberate
+compatibility boundaries:
+
+- The LiteLLM-compatible implementation uses direct OpenAI-compatible,
+  Anthropic Messages, OpenRouter, Requesty, and Portkey HTTP APIs. It does not
+  embed LiteLLM's full provider or pricing database. Set `cost_per_call` when
+  usage responses do not include cost, or set `cost_tracking` to
+  `ignore_errors`.
+- `swerex_modal` and `contree` are recognized but currently report an explicit
+  unsupported-backend error because their proprietary SDKs do not have Swift
+  equivalents.
+- The inspector is a terminal-oriented summary inspector rather than the
+  original Textual user interface.
+- ProgramBench uses local instance files instead of the external Python package.
+
+## Contact and security
+
+- Security reports: vulnerability@nemois.com
+- Privacy inquiries: privacy@nemois.com
+- General support: support@nemois.com
+- Maintainer: kimjc@nemois.com
+
+See [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Attribution
 
-If you found this work helpful, please consider citing the [SWE-agent paper](https://arxiv.org/abs/2405.15793) in your work:
+This project is a Swift port of the original
+[mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) by the SWE-bench
+and SWE-agent teams. If you use the underlying agent design in academic work,
+cite the SWE-agent paper:
 
 ```bibtex
 @inproceedings{yang2024sweagent,
@@ -199,19 +149,3 @@ If you found this work helpful, please consider citing the [SWE-agent paper](htt
   url={https://arxiv.org/abs/2405.15793}
 }
 ```
-
-Our other projects:
-
-<div align="center">
-  <a href="https://github.com/SWE-agent/SWE-agent"><img src="https://raw.githubusercontent.com/SWE-agent/swe-agent-media/refs/heads/main/media/logos_banners/sweagent_logo_text_below.svg" alt="SWE-agent" height="120px"></a>
-   &nbsp;&nbsp;
-  <a href="https://github.com/SWE-agent/SWE-ReX"><img src="https://raw.githubusercontent.com/SWE-agent/swe-agent-media/refs/heads/main/media/logos_banners/swerex_logo_text_below.svg" alt="SWE-ReX" height="120px"></a>
-   &nbsp;&nbsp;
-  <a href="https://github.com/SWE-bench/SWE-bench"><img src="https://raw.githubusercontent.com/SWE-agent/swe-agent-media/refs/heads/main/media/logos_banners/swebench_logo_text_below.svg" alt="SWE-bench" height="120px"></a>
-  &nbsp;&nbsp;
-  <a href="https://github.com/SWE-bench/SWE-smith"><img src="https://raw.githubusercontent.com/SWE-agent/swe-agent-media/refs/heads/main/media/logos_banners/swesmith_logo_text_below.svg" alt="SWE-smith" height="120px"></a>
-  &nbsp;&nbsp;
-  <a href="https://github.com/codeclash-ai/codeclash"><img src="https://raw.githubusercontent.com/SWE-agent/swe-agent-media/refs/heads/main/media/logos_banners/codeclash_logo_text_below.svg" alt="CodeClash" height="120px"></a>
-  &nbsp;&nbsp;
-  <a href="https://github.com/SWE-bench/sb-cli"><img src="https://raw.githubusercontent.com/SWE-agent/swe-agent-media/refs/heads/main/media/logos_banners/sbcli_logo_text_below.svg" alt="sb-cli" height="120px"></a>
-</div>
