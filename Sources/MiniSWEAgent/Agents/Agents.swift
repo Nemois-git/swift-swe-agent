@@ -223,7 +223,9 @@ open class InteractiveAgent: DefaultAgent {
     open override func query() throws -> JSONDict {
         syncInteractiveToBase()
         if interactiveConfig.mode == "human" {
-            let command = promptAndHandleSlashCommands("> ")
+            guard let command = promptAndHandleSlashCommands("> ") else {
+                throw MiniSWEError.processFailed("Standard input closed while waiting for a user command")
+            }
             if command != "/y" && command != "/c" {
                 let message: JSONDict = [
                     "role": "user",
@@ -286,7 +288,7 @@ open class InteractiveAgent: DefaultAgent {
 
     private func checkForNewTaskOrSubmit(_ messages: [JSONDict]) throws -> Never {
         if interactiveConfig.confirmExit {
-            let input = promptAndHandleSlashCommands("Agent wants to finish. Type new task or Enter to quit\n> ").trimmingCharacters(in: .whitespacesAndNewlines)
+            let input = (promptAndHandleSlashCommands("Agent wants to finish. Type new task or Enter to quit\n> ") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if input == "/u" { throw AgentInterrupt.userInterruption([userInterruptMessage("Switched to human mode.")]) }
             if !input.isEmpty && !["/y", "/c"].contains(input) {
                 throw AgentInterrupt.userInterruption([userInterruptMessage("The user added a new task: \(input)", type: "UserNewTask")])
@@ -310,7 +312,10 @@ open class InteractiveAgent: DefaultAgent {
 
     private func askConfirmationOrInterrupt(_ commands: [String]) throws {
         guard commands.contains(where: shouldAskConfirmation) else { return }
-        let input = promptAndHandleSlashCommands("Execute \(commands.count) action(s)? Enter to confirm, type comment to reject, /h for commands\n> ").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let rawInput = promptAndHandleSlashCommands("Execute \(commands.count) action(s)? Enter to confirm, type comment to reject, /h for commands\n> ") else {
+            throw MiniSWEError.processFailed("Standard input closed before command confirmation")
+        }
+        let input = rawInput.trimmingCharacters(in: .whitespacesAndNewlines)
         if input.isEmpty || input == "/y" { return }
         if input == "/u" {
             throw AgentInterrupt.userInterruption([userInterruptMessage("Commands not executed. Switching to human mode", type: "UserRejection")])
@@ -318,13 +323,14 @@ open class InteractiveAgent: DefaultAgent {
         throw AgentInterrupt.userInterruption([userInterruptMessage("Commands not executed. The user rejected your commands with the following message: \(input)", type: "UserRejection")])
     }
 
-    public func promptAndHandleSlashCommands(_ prompt: String, multiline: Bool = false) -> String {
+    public func promptAndHandleSlashCommands(_ prompt: String, multiline: Bool = false) -> String? {
         print(prompt, terminator: "")
         let input: String
         if multiline {
             input = multilinePrompt()
         } else {
-            input = readLine() ?? ""
+            guard let line = readLine() else { return nil }
+            input = line
         }
         if input == "/m" { return promptAndHandleSlashCommands(prompt, multiline: true) }
         if input == "/h" {
