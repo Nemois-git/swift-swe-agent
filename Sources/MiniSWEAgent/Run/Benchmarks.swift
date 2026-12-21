@@ -90,6 +90,10 @@ open class ProgressTrackingAgent: DefaultAgent {
 
 private let predictionsFileLock = NSLock()
 
+public func isSafeBenchmarkInstanceID(_ id: String) -> Bool {
+    !id.isEmpty && id != "." && id != ".." && !id.contains("/") && !id.contains("\\") && !id.contains("\0")
+}
+
 
 open class ProgramBenchAgent: ProgressTrackingAgent {
     public override var typeName: String { "minisweagent.run.benchmarks.programbench.ProgramBenchAgent" }

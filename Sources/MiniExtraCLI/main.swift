@@ -85,6 +85,11 @@ func sweBenchSingle(_ args: [String]) throws {
 
 func processSWEBenchInstance(instance: JSONDict, outputDirectory: String, config: JSONDict, progress: RunBatchProgressManager) {
     let instanceID = instance["instance_id"]?.string ?? "unknown"
+    guard isSafeBenchmarkInstanceID(instanceID) else {
+        progress.onInstanceStart(instanceID)
+        progress.onInstanceEnd(instanceID, exitStatus: "InvalidInstanceID")
+        return
+    }
     let instanceDirectory = outputDirectory + "/" + instanceID
     try? FileManager.default.createDirectory(atPath: instanceDirectory, withIntermediateDirectories: true)
     try? SWEBench.removeFromPredictionsFile(path: outputDirectory + "/preds.json", instanceID: instanceID)
@@ -153,6 +158,11 @@ func sweBench(_ args: [String]) throws {
 
 func processProgramBenchInstance(instance: JSONDict, outputDirectory: String, config: JSONDict, progress: RunBatchProgressManager) {
     let id = instance["instance_id"]?.string ?? "unknown"
+    guard isSafeBenchmarkInstanceID(id) else {
+        progress.onInstanceStart(id)
+        progress.onInstanceEnd(id, exitStatus: "InvalidInstanceID")
+        return
+    }
     let instanceDirectory = outputDirectory + "/" + id
     try? FileManager.default.createDirectory(atPath: instanceDirectory, withIntermediateDirectories: true)
     try? FileManager.default.removeItem(atPath: instanceDirectory + "/\(id).traj.json")

@@ -81,6 +81,14 @@ final class BenchmarkTests: XCTestCase {
         XCTAssertEqual(extra?["observations"]?[0]?["output"]?.string, "small")
     }
 
+    func testBenchmarkInstanceIDsRejectPathTraversal() {
+        XCTAssertTrue(isSafeBenchmarkInstanceID("django__django-11039"))
+        XCTAssertFalse(isSafeBenchmarkInstanceID("../escape"))
+        XCTAssertFalse(isSafeBenchmarkInstanceID("nested/id"))
+        XCTAssertFalse(isSafeBenchmarkInstanceID(".."))
+        XCTAssertFalse(isSafeBenchmarkInstanceID(""))
+    }
+
     func testCLIParserHandlesRepeatedFlagsAliasesAndPositionals() throws {
         let options = try CLIOptions.parse(["-c", "one", "--config", "two", "-y", "positional"], valueOptions: ["--config"], boolOptions: ["--yolo"], aliases: ["-c": "--config", "-y": "--yolo"])
         XCTAssertEqual(options.repeated["--config"], ["one", "two"])
