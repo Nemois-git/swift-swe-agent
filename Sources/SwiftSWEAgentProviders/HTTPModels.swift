@@ -3,8 +3,8 @@
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
 import Foundation
-import MiniSWEAgent
-import MiniSWEAgentTools
+import SwiftSWEAgent
+import SwiftSWEAgentTools
 #if os(Linux)
 import FoundationNetworking
 #endif
@@ -175,7 +175,7 @@ open class HTTPModel: Model {
         result["Authorization"] = "Bearer \(apiKey)"
         if provider == .requesty {
             result["HTTP-Referer"] = "https://github.com/SWE-agent/mini-swe-agent"
-            result["X-Title"] = "mini-swe-agent"
+            result["X-Title"] = "swift-swe-agent"
         }
         if provider == .portkey, let virtualKey = ProcessInfo.processInfo.environment["PORTKEY_VIRTUAL_KEY"], !virtualKey.isEmpty {
             result["x-portkey-virtual-key"] = virtualKey
@@ -409,31 +409,31 @@ open class HTTPModel: Model {
 }
 
 public final class LitellmModel: HTTPModel {
-    public init(config: JSONDict) { super.init(config: config, provider: .litellm, typeName: "minisweagent.models.litellm_model.LitellmModel") }
+    public init(config: JSONDict) { super.init(config: config, provider: .litellm, typeName: "swiftsweagent.models.litellm_model.LitellmModel") }
 }
 public final class LitellmTextbasedModel: HTTPModel {
-    public init(config: JSONDict) { super.init(config: config, provider: .litellm, parsingStyle: .text, typeName: "minisweagent.models.litellm_textbased_model.LitellmTextbasedModel") }
+    public init(config: JSONDict) { super.init(config: config, provider: .litellm, parsingStyle: .text, typeName: "swiftsweagent.models.litellm_textbased_model.LitellmTextbasedModel") }
 }
 public final class LitellmResponseModel: HTTPModel {
-    public init(config: JSONDict) { super.init(config: config, provider: .litellm, apiStyle: .responses, typeName: "minisweagent.models.litellm_response_model.LitellmResponseModel") }
+    public init(config: JSONDict) { super.init(config: config, provider: .litellm, apiStyle: .responses, typeName: "swiftsweagent.models.litellm_response_model.LitellmResponseModel") }
 }
 public final class OpenRouterModel: HTTPModel {
-    public init(config: JSONDict) { super.init(config: config, provider: .openrouter, typeName: "minisweagent.models.openrouter_model.OpenRouterModel") }
+    public init(config: JSONDict) { super.init(config: config, provider: .openrouter, typeName: "swiftsweagent.models.openrouter_model.OpenRouterModel") }
 }
 public final class OpenRouterTextbasedModel: HTTPModel {
-    public init(config: JSONDict) { super.init(config: config, provider: .openrouter, parsingStyle: .text, typeName: "minisweagent.models.openrouter_textbased_model.OpenRouterTextbasedModel") }
+    public init(config: JSONDict) { super.init(config: config, provider: .openrouter, parsingStyle: .text, typeName: "swiftsweagent.models.openrouter_textbased_model.OpenRouterTextbasedModel") }
 }
 public final class OpenRouterResponseModel: HTTPModel {
-    public init(config: JSONDict) { super.init(config: config, provider: .openrouter, apiStyle: .responses, typeName: "minisweagent.models.openrouter_response_model.OpenRouterResponseModel") }
+    public init(config: JSONDict) { super.init(config: config, provider: .openrouter, apiStyle: .responses, typeName: "swiftsweagent.models.openrouter_response_model.OpenRouterResponseModel") }
 }
 public final class RequestyModel: HTTPModel {
-    public init(config: JSONDict) { super.init(config: config, provider: .requesty, typeName: "minisweagent.models.requesty_model.RequestyModel") }
+    public init(config: JSONDict) { super.init(config: config, provider: .requesty, typeName: "swiftsweagent.models.requesty_model.RequestyModel") }
 }
 public final class PortkeyModel: HTTPModel {
-    public init(config: JSONDict) { super.init(config: config, provider: .portkey, typeName: "minisweagent.models.portkey_model.PortkeyModel") }
+    public init(config: JSONDict) { super.init(config: config, provider: .portkey, typeName: "swiftsweagent.models.portkey_model.PortkeyModel") }
 }
 public final class PortkeyResponseAPIModel: HTTPModel {
-    public init(config: JSONDict) { super.init(config: config, provider: .portkey, apiStyle: .responses, typeName: "minisweagent.models.portkey_response_model.PortkeyResponseAPIModel") }
+    public init(config: JSONDict) { super.init(config: config, provider: .portkey, apiStyle: .responses, typeName: "swiftsweagent.models.portkey_response_model.PortkeyResponseAPIModel") }
 }
 
 public enum ModelFactory {

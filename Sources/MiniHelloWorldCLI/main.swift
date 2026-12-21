@@ -3,11 +3,11 @@
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
 import Foundation
-import MiniSWEAgent
-import MiniSWEAgentProviders
-import MiniSWEAgentTools
-import MiniSWEAgentEnvironments
-import MiniSWEAgentRun
+import SwiftSWEAgent
+import SwiftSWEAgentProviders
+import SwiftSWEAgentTools
+import SwiftSWEAgentEnvironments
+import SwiftSWEAgentRun
 
 loadGlobalConfiguration()
 

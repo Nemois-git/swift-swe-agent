@@ -28,7 +28,7 @@ jobs:
         if: github.event_name == 'release'
         shell: bash
         run: |
-          package_version=$(grep -E 'miniSWEAgentVersion = "' Sources/MiniSWEAgent/Utils/Core.swift | sed -E 's/.*"([^"]+)".*/\1/')
+          package_version=$(grep -E 'swiftSWEAgentVersion = "' Sources/SwiftSWEAgent/Utils/Core.swift | sed -E 's/.*"([^"]+)".*/\1/')
           tag_version="${GITHUB_REF_NAME#v}"
           test "$package_version" = "$tag_version"
       - name: Build release
@@ -38,12 +38,12 @@ jobs:
         run: |
           mkdir -p dist
           cp .build/release/mini .build/release/mini-extra .build/release/mini-hello-world dist/
-          cp -R .build/release/mini-swe-agent_MiniSWEAgentRun.resources dist/
-          tar -C dist -czf "mini-swe-agent-${{ matrix.artifact }}.tar.gz" .
+          cp -R .build/release/swift-swe-agent_SwiftSWEAgentRun.resources dist/
+          tar -C dist -czf "swift-swe-agent-${{ matrix.artifact }}.tar.gz" .
       - uses: actions/upload-artifact@v7
         with:
-          name: mini-swe-agent-${{ matrix.artifact }}
-          path: mini-swe-agent-${{ matrix.artifact }}.tar.gz
+          name: swift-swe-agent-${{ matrix.artifact }}
+          path: swift-swe-agent-${{ matrix.artifact }}.tar.gz
 
   publish:
     if: github.event_name == 'release'
@@ -52,9 +52,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: mini-swe-agent-*
+          pattern: swift-swe-agent-*
           merge-multiple: true
       - name: Upload release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${GITHUB_REF_NAME}" mini-swe-agent-*.tar.gz --clobber
+        run: gh release upload "${GITHUB_REF_NAME}" swift-swe-agent-*.tar.gz --clobber

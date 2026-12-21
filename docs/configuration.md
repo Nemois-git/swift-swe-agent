@@ -1,6 +1,6 @@
 # Configuration
 
-Global environment variables live in `~/.config/mini-swe-agent/.env` unless
+Global environment variables live in `~/.config/swift-swe-agent/.env` unless
 `XDG_CONFIG_HOME` selects another root. Manage them with:
 
 ```bash

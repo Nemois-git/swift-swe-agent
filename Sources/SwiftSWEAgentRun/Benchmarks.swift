@@ -3,7 +3,7 @@
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
 import Foundation
-import MiniSWEAgent
+import SwiftSWEAgent
 #if os(Linux)
 import FoundationNetworking
 #endif
@@ -79,7 +79,7 @@ public final class RunBatchProgressManager: @unchecked Sendable {
 open class ProgressTrackingAgent: DefaultAgent {
     public let progressManager: RunBatchProgressManager
     public let instanceID: String
-    public override var typeName: String { "minisweagent.run.benchmarks.utils.common.ProgressTrackingAgent" }
+    public override var typeName: String { "swiftsweagent.run.benchmarks.utils.common.ProgressTrackingAgent" }
 
     public init(model: Model, tools: [Tool] = [], progressManager: RunBatchProgressManager, instanceID: String, config: JSONDict = [:]) {
         self.progressManager = progressManager
@@ -101,7 +101,7 @@ public func isSafeBenchmarkInstanceID(_ id: String) -> Bool {
 
 
 open class ProgramBenchAgent: ProgressTrackingAgent {
-    public override var typeName: String { "minisweagent.run.benchmarks.programbench.ProgramBenchAgent" }
+    public override var typeName: String { "swiftsweagent.run.benchmarks.programbench.ProgramBenchAgent" }
 
     open override func serialize(extra: [JSONDict] = []) -> JSONDict {
         var data = super.serialize(extra: extra)

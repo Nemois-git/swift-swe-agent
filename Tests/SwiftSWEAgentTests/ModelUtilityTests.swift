@@ -3,11 +3,11 @@
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
 import XCTest
-@testable import MiniSWEAgent
-@testable import MiniSWEAgentProviders
-import MiniSWEAgentTools
-import MiniSWEAgentEnvironments
-import MiniSWEAgentRun
+@testable import SwiftSWEAgent
+@testable import SwiftSWEAgentProviders
+import SwiftSWEAgentTools
+import SwiftSWEAgentEnvironments
+import SwiftSWEAgentRun
 
 final class ModelUtilityTests: XCTestCase {
     func testMultimodalExpansionExtractsImageAndPreservesText() {
@@ -122,6 +122,6 @@ final class ModelUtilityTests: XCTestCase {
         XCTAssertEqual(model.modelName, "test/model")
         XCTAssertEqual(model.templateVars()["model_name"]?.string, "test/model")
         XCTAssertEqual(model.templateVars()["model_kwargs"]?["temperature"], 0.2)
-        XCTAssertEqual(jsonPath(model.serialize(), "info", "config", "model_type")?.string, "minisweagent.models.openrouter_model.OpenRouterModel")
+        XCTAssertEqual(jsonPath(model.serialize(), "info", "config", "model_type")?.string, "swiftsweagent.models.openrouter_model.OpenRouterModel")
     }
 }

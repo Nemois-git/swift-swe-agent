@@ -4,7 +4,7 @@
 
 import Foundation
 
-public let miniSWEAgentVersion = "2.4.6"
+public let swiftSWEAgentVersion = "2.4.6"
 
 public enum MiniSWEError: Error, Equatable, CustomStringConvertible {
     case invalidJSON(String)
@@ -131,7 +131,7 @@ public final class Logger: @unchecked Sendable {
         if printPath { print("Logging to '\(path)'") }
     }
 
-    public func log(_ level: Level, _ message: @autoclosure () -> String, name: String = "minisweagent") {
+    public func log(_ level: Level, _ message: @autoclosure () -> String, name: String = "swiftsweagent") {
         guard level.rawValue >= self.level.rawValue else { return }
         let line = "\(name): \(level): \(message())"
         lock.lock()
@@ -186,10 +186,10 @@ public enum GlobalConfiguration {
     public static var directory: String {
         if let configured = ProcessInfo.processInfo.environment["MSWEA_GLOBAL_CONFIG_DIR"], !configured.isEmpty { return configured }
         #if os(macOS)
-        return NSHomeDirectory() + "/Library/Application Support/mini-swe-agent"
+        return NSHomeDirectory() + "/Library/Application Support/swift-swe-agent"
         #else
         let base = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] ?? (NSHomeDirectory() + "/.config")
-        return base + "/mini-swe-agent"
+        return base + "/swift-swe-agent"
         #endif
     }
 

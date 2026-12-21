@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Jeongcheol Kim
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
-import MiniSWEAgent
+import SwiftSWEAgent
 
 struct EchoTool: Tool {
     let name = "echo"

@@ -3,8 +3,8 @@
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
 import Foundation
-import MiniSWEAgent
-import MiniSWEAgentTools
+import SwiftSWEAgent
+import SwiftSWEAgentTools
 
 public func makeOutput(content: String, actions: [JSONDict], cost: Double = 1.0) -> JSONDict {
     ["role": "assistant", "content": .string(content), "extra": .object(["actions": .array(actions.map(JSONValue.object)), "cost": .double(cost), "timestamp": .double(Date().timeIntervalSince1970)])]
@@ -107,7 +107,7 @@ public class DeterministicModel: Model {
     public func templateVars() -> JSONDict { config.json }
 
     public func serialize() -> JSONDict {
-        ["info": .object(["config": .object(["model": .object(config.json), "model_type": "minisweagent.models.test_models.DeterministicModel"])])]
+        ["info": .object(["config": .object(["model": .object(config.json), "model_type": "swiftsweagent.models.test_models.DeterministicModel"])])]
     }
 }
 
@@ -118,7 +118,7 @@ public final class DeterministicToolcallModel: DeterministicModel {
     }
 
     public override func serialize() -> JSONDict {
-        ["info": .object(["config": .object(["model": .object(config.json), "model_type": "minisweagent.models.test_models.DeterministicToolcallModel"])])]
+        ["info": .object(["config": .object(["model": .object(config.json), "model_type": "swiftsweagent.models.test_models.DeterministicToolcallModel"])])]
     }
 }
 
@@ -141,6 +141,6 @@ public final class DeterministicResponseAPIToolcallModel: DeterministicModel {
     }
 
     public override func serialize() -> JSONDict {
-        ["info": .object(["config": .object(["model": .object(config.json), "model_type": "minisweagent.models.test_models.DeterministicResponseAPIToolcallModel"])])]
+        ["info": .object(["config": .object(["model": .object(config.json), "model_type": "swiftsweagent.models.test_models.DeterministicResponseAPIToolcallModel"])])]
     }
 }

@@ -3,7 +3,7 @@
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
 import Foundation
-import MiniSWEAgent
+import SwiftSWEAgent
 
 public struct CLIOptions {
     public var values: [String: String] = [:]
@@ -55,7 +55,7 @@ public enum RuntimeConfiguration {
     public static func configureIfFirstTime() {
         guard ProcessInfo.processInfo.environment["MSWEA_CONFIGURED"] == nil else { return }
         guard isatty(STDIN_FILENO) != 0 else { return }
-        print("mini-swe-agent is not configured yet.")
+        print("swift-swe-agent is not configured yet.")
         setupWizard()
     }
 

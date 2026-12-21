@@ -3,10 +3,10 @@
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
 import XCTest
-@testable import MiniSWEAgent
-import MiniSWEAgentRun
-import MiniSWEAgentEnvironments
-import MiniSWEAgentTools
+@testable import SwiftSWEAgent
+import SwiftSWEAgentRun
+import SwiftSWEAgentEnvironments
+import SwiftSWEAgentTools
 
 final class EnvironmentTests: XCTestCase {
     func testLocalEnvironmentExecutesInWorkingDirectoryWithEnvironment() throws {
@@ -51,7 +51,7 @@ final class EnvironmentTests: XCTestCase {
 
     func testEnvironmentSerializationAndTemplateVars() {
         let environment = LocalEnvironment(config: ["cwd": "/tmp", "timeout": 12])
-        XCTAssertEqual(jsonPath(environment.serialize(), "info", "config", "environment_type")?.string, "minisweagent.environments.local.LocalEnvironment")
+        XCTAssertEqual(jsonPath(environment.serialize(), "info", "config", "environment_type")?.string, "swiftsweagent.environments.local.LocalEnvironment")
         XCTAssertEqual(environment.templateVars()["timeout"]?.int, 12)
         XCTAssertNotNil(environment.templateVars()["system"])
     }
@@ -99,9 +99,9 @@ final class EnvironmentTests: XCTestCase {
         try "#!/bin/sh\nsleep 5\n".write(to: executable, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
         let temporary = FileManager.default.temporaryDirectory.path
-        let before = try FileManager.default.contentsOfDirectory(atPath: temporary).filter { $0.hasPrefix("minisweagent-docker-error-") }
+        let before = try FileManager.default.contentsOfDirectory(atPath: temporary).filter { $0.hasPrefix("swiftsweagent-docker-error-") }
         XCTAssertThrowsError(try DockerEnvironment(config: ["image": "unused", "executable": .string(executable.path), "pull_timeout": 1]))
-        let after = try FileManager.default.contentsOfDirectory(atPath: temporary).filter { $0.hasPrefix("minisweagent-docker-error-") }
+        let after = try FileManager.default.contentsOfDirectory(atPath: temporary).filter { $0.hasPrefix("swiftsweagent-docker-error-") }
         XCTAssertEqual(after, before)
     }
 
@@ -116,7 +116,7 @@ final class EnvironmentTests: XCTestCase {
         XCTAssertEqual(output["returncode"]?.int, 0)
         XCTAssertTrue(output["output"]?.string?.contains("ok:/tmp") == true)
         XCTAssertEqual(environment.templateVars()["image"]?.string, "alpine:3.20")
-        XCTAssertEqual(jsonPath(environment.serialize(), "info", "config", "environment_type")?.string, "minisweagent.environments.docker.DockerEnvironment")
+        XCTAssertEqual(jsonPath(environment.serialize(), "info", "config", "environment_type")?.string, "swiftsweagent.environments.docker.DockerEnvironment")
     }
 
     func testBubblewrapEnvironmentIfExecutableExists() throws {

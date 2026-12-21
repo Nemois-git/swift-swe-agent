@@ -1,22 +1,22 @@
-# mini-swe-agent overview
+# swift-swe-agent overview
 
-mini-swe-agent implements a deliberately small AI software-engineering agent.
+swift-swe-agent implements a deliberately small AI software-engineering agent.
 This repository is a Swift Package Manager project. The core agent library is
 separate from the CLI executables.
 
 ```text
-Sources/MiniSWEAgent/Agents         # Agent control flow and interactive behavior
-Sources/MiniSWEAgent/Models         # Shared model interfaces and utilities
-Sources/MiniSWEAgent/Utils          # Core protocols, JSON, templating, serialization
-Sources/MiniSWEAgentTools           # Bash tool, schemas, action parsing, submission handling
-Sources/MiniSWEAgentEnvironments    # Local and sandboxed command execution
-Sources/MiniSWEAgentProviders       # Model implementations and provider adapters
-Sources/MiniSWEAgentRun             # YAML configuration, CLI, inspector, benchmark support
+Sources/SwiftSWEAgent/Agents         # Agent control flow and interactive behavior
+Sources/SwiftSWEAgent/Models         # Shared model interfaces and utilities
+Sources/SwiftSWEAgent/Utils          # Core protocols, JSON, templating, serialization
+Sources/SwiftSWEAgentTools           # Bash tool, schemas, action parsing, submission handling
+Sources/SwiftSWEAgentEnvironments    # Local and sandboxed command execution
+Sources/SwiftSWEAgentProviders       # Model implementations and provider adapters
+Sources/SwiftSWEAgentRun             # YAML configuration, CLI, inspector, benchmark support
 Sources/MiniCLI                     # mini executable
 Sources/MiniExtraCLI                # mini-extra executable
 Sources/MiniHelloWorldCLI           # mini-hello-world executable
-Tests/MiniSWEAgentTests             # XCTest suite
-Tests/MiniSWEAgentCoreOnlyTests     # Core-only custom model/tool integration test
+Tests/SwiftSWEAgentTests             # XCTest suite
+Tests/SwiftSWEAgentCoreOnlyTests     # Core-only custom model/tool integration test
 ```
 
 The project embraces polymorphism: every class should be simple, while
@@ -37,7 +37,7 @@ alternate implementations can be selected through configuration.
 8. Prefer editing existing files and following surrounding style.
 9. In most cases, avoid initializing variables only to pass them to a function;
    pass the expression directly.
-10. Keep CLI executables thin. Reusable core behavior belongs in `MiniSWEAgent`;
+10. Keep CLI executables thin. Reusable core behavior belongs in `SwiftSWEAgent`;
     reusable tool, environment, provider/model, and run implementations belong in
     their respective library targets.
 

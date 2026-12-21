@@ -3,7 +3,7 @@
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
 import Foundation
-import MiniSWEAgent
+import SwiftSWEAgent
 
 public func checkSubmission(output: JSONDict) throws {
     let raw = output["output"]?.string ?? ""

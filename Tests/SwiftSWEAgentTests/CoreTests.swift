@@ -3,10 +3,10 @@
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
 import XCTest
-@testable import MiniSWEAgent
-import MiniSWEAgentRun
-import MiniSWEAgentEnvironments
-import MiniSWEAgentTools
+@testable import SwiftSWEAgent
+import SwiftSWEAgentRun
+import SwiftSWEAgentEnvironments
+import SwiftSWEAgentTools
 
 final class CoreTests: XCTestCase {
     func testRecursiveMergeDeeplyMergesAndSkipsUndefined() {

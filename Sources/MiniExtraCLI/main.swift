@@ -3,17 +3,17 @@
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
 import Foundation
-import MiniSWEAgent
-import MiniSWEAgentProviders
-import MiniSWEAgentTools
-import MiniSWEAgentEnvironments
-import MiniSWEAgentRun
+import SwiftSWEAgent
+import SwiftSWEAgentProviders
+import SwiftSWEAgentTools
+import SwiftSWEAgentEnvironments
+import SwiftSWEAgentRun
 
 loadGlobalConfiguration()
 
 func printHelp() {
     print("""
-    central entry point for extra mini-swe-agent commands
+    central entry point for extra swift-swe-agent commands
 
     Available sub-commands:
       config        Manage the global config file
@@ -169,7 +169,7 @@ func sweBench(_ args: [String]) throws {
     instances = SWEBench.filterInstances(instances, filterSpec: options.values["--filter"] ?? "", sliceSpec: options.values["--slice"] ?? "", shuffle: options.flags.contains("--shuffle"))
     let outputDirectory = options.values["--output"] ?? "."
     try FileManager.default.createDirectory(atPath: outputDirectory, withIntermediateDirectories: true)
-    logger.addFileHandler(outputDirectory + "/minisweagent.log")
+    logger.addFileHandler(outputDirectory + "/swiftsweagent.log")
     if !options.flags.contains("--redo-existing"), FileManager.default.fileExists(atPath: outputDirectory + "/preds.json"), case .object(let existing)? = try? JSONValue.parse(String(contentsOfFile: outputDirectory + "/preds.json", encoding: .utf8)) {
         instances = instances.filter { existing[$0["instance_id"]?.string ?? ""] == nil }
     }
@@ -217,7 +217,7 @@ func processProgramBenchInstance(instance: JSONDict, outputDirectory: String, co
         let model = try ModelFactory.model(config: instanceConfig.dictValue("model"))
         let createdEnvironment = try EnvironmentFactory.environment(config: instanceConfig.dictValue("environment"), defaultType: "docker")
         environment = createdEnvironment
-        _ = try createdEnvironment.execute(action: ["command": "git config user.name \"mini-swe-agent\" && git config user.email \"mini-swe-agent@proton.me\""])
+        _ = try createdEnvironment.execute(action: ["command": "git config user.name \"swift-swe-agent\" && git config user.email \"swift-swe-agent@proton.me\""])
         var agentConfig = instanceConfig.dictValue("agent")
         agentConfig["output_path"] = .string(instanceDirectory + "/\(id).traj.json")
         let trackingAgent = ProgramBenchAgent(model: model, tools: [BashTool(environment: createdEnvironment)], progressManager: progress, instanceID: id, config: agentConfig)
@@ -251,7 +251,7 @@ func programBench(_ args: [String]) throws {
     instances = SWEBench.filterInstances(instances, filterSpec: options.values["--filter"] ?? "", sliceSpec: options.values["--slice"] ?? "", shuffle: options.flags.contains("--shuffle"))
     let outputDirectory = options.values["--output"] ?? "programbench_results_\(Int(Date().timeIntervalSince1970))"
     try FileManager.default.createDirectory(atPath: outputDirectory, withIntermediateDirectories: true)
-    logger.addFileHandler(outputDirectory + "/minisweagent.log")
+    logger.addFileHandler(outputDirectory + "/swiftsweagent.log")
     if !options.flags.contains("--redo-existing") {
         instances = instances.filter { instance in
             let id = instance["instance_id"]?.string ?? ""

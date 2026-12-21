@@ -3,9 +3,9 @@
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
 import XCTest
-import MiniSWEAgent
+import SwiftSWEAgent
 
-final class MiniSWEAgentCoreOnlyTests: XCTestCase {
+final class SwiftSWEAgentCoreOnlyTests: XCTestCase {
     func testCoreOnlyCustomModelAndToolCanDriveAgentLoopWithoutEnvironment() throws {
         let model = CustomCoreModel()
         let agent = DefaultAgent(

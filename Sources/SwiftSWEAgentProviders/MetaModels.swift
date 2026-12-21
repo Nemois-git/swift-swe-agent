@@ -3,7 +3,7 @@
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
 import Foundation
-import MiniSWEAgent
+import SwiftSWEAgent
 
 public class RouletteModel: Model {
     public struct Config {
@@ -25,7 +25,7 @@ public class RouletteModel: Model {
     public var callCount = 0
     private var lastSelected: Model?
     public var modelName: String { config.modelName }
-    public var typeName: String { "minisweagent.models.extra.roulette.RouletteModel" }
+    public var typeName: String { "swiftsweagent.models.extra.roulette.RouletteModel" }
 
     public init(config: JSONDict) throws {
         self.config = Config(config, defaultName: "roulette")
@@ -68,7 +68,7 @@ public class RouletteModel: Model {
 
 public final class InterleavingModel: RouletteModel {
     public let sequence: [Int]?
-    public override var typeName: String { "minisweagent.models.extra.roulette.InterleavingModel" }
+    public override var typeName: String { "swiftsweagent.models.extra.roulette.InterleavingModel" }
 
     public override init(config: JSONDict) throws {
         sequence = config.arrayValue("sequence").compactMap(\.int)

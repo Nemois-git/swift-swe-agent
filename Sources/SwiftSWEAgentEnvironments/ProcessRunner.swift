@@ -3,7 +3,7 @@
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
 import Foundation
-import MiniSWEAgent
+import SwiftSWEAgent
 #if os(Linux)
 import Glibc
 #else
@@ -31,7 +31,7 @@ public struct ProcessExecutionError: Error, Equatable, CustomStringConvertible {
 
 public enum ProcessRunner {
     public static func runShell(_ command: String, cwd: String, environment: [String: String]? = nil, timeout: TimeInterval) throws -> ProcessResult {
-        let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("minisweagent-output-\(UUID().uuidString)")
+        let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("swiftsweagent-output-\(UUID().uuidString)")
         let shellName = strdup("bash")
         let shellFlag = strdup("-c")
         let commandCopy = strdup(command)
@@ -63,7 +63,7 @@ public enum ProcessRunner {
         guard !command.isEmpty else { throw MiniSWEError.processFailed("empty command") }
         let mergedEnvironment = environment ?? ProcessInfo.processInfo.environment
         let executablePath = try resolveExecutable(command[0], environment: mergedEnvironment)
-        let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("minisweagent-output-\(UUID().uuidString)")
+        let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("swiftsweagent-output-\(UUID().uuidString)")
 
         let executableCopy = strdup(executablePath)
         let argumentCopies = command.map { strdup($0) }
@@ -104,7 +104,7 @@ public enum ProcessRunner {
         if !cwd.isEmpty {
             var directoryStatus = stat()
             if stat(cwd, &directoryStatus) != 0 || (directoryStatus.st_mode & S_IFMT) != S_IFDIR || access(cwd, X_OK) != 0 {
-                let message = "minisweagent: failed to change working directory\n"
+                let message = "swiftsweagent: failed to change working directory\n"
                 cleanup()
                 return ProcessResult(output: message, returncode: 126)
             }
@@ -155,7 +155,7 @@ public enum ProcessRunner {
                             close(descriptor)
                         }
                         if !cwd.isEmpty, chdir(workingDirectory) != 0 {
-                            let message = "minisweagent: failed to change working directory\n"
+                            let message = "swiftsweagent: failed to change working directory\n"
                             message.withCString { _ = write(STDERR_FILENO, $0, strlen($0)) }
                             _exit(126)
                         }

@@ -46,7 +46,7 @@ open class DefaultAgent {
     public var callCount = 0
     public var consecutiveFormatErrors = 0
     public let startTime = Date()
-    open var typeName: String { "minisweagent.agents.default.DefaultAgent" }
+    open var typeName: String { "swiftsweagent.agents.default.DefaultAgent" }
 
     public init(model: Model, tools: [Tool] = [], config: JSONDict = [:]) {
         self.model = model
@@ -74,7 +74,7 @@ open class DefaultAgent {
     }
 
     public func renderTemplate(_ template: String) throws -> String {
-        try MiniSWEAgent.renderTemplate(template, variables: templateVars())
+        try SwiftSWEAgent.renderTemplate(template, variables: templateVars())
     }
 
     @discardableResult
@@ -183,7 +183,7 @@ open class DefaultAgent {
             "info": .object([
                 "model_stats": .object(["instance_cost": .double(cost), "api_calls": .int(callCount)]),
                 "config": .object(["agent": .object(config.json), "agent_type": .string(typeName)]),
-                "mini_version": .string(miniSWEAgentVersion),
+                "mini_version": .string(swiftSWEAgentVersion),
                 "exit_status": lastExtra["exit_status"] ?? "",
                 "submission": lastExtra["submission"] ?? "",
             ]),
@@ -223,7 +223,7 @@ public struct InteractiveAgentConfig {
 open class InteractiveAgent: DefaultAgent {
     public var interactiveConfig: InteractiveAgentConfig
     public var costLastConfirmed = 0.0
-    public override var typeName: String { "minisweagent.agents.interactive.InteractiveAgent" }
+    public override var typeName: String { "swiftsweagent.agents.interactive.InteractiveAgent" }
 
     public override init(model: Model, tools: [Tool] = [], config: JSONDict = [:]) {
         interactiveConfig = InteractiveAgentConfig(config)
@@ -240,7 +240,7 @@ open class InteractiveAgent: DefaultAgent {
         for message in newMessages {
             let role = message["role"]?.string ?? message["type"]?.string ?? "unknown"
             if role == "assistant" {
-                print("\nmini-swe-agent (step \(callCount), $\(String(format: "%.2f", cost))):")
+                print("\nswift-swe-agent (step \(callCount), $\(String(format: "%.2f", cost))):")
             } else {
                 print("\n\(role.capitalized):")
             }

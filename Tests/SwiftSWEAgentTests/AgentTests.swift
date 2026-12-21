@@ -3,11 +3,11 @@
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
 import XCTest
-@testable import MiniSWEAgent
-@testable import MiniSWEAgentProviders
-import MiniSWEAgentTools
-import MiniSWEAgentEnvironments
-import MiniSWEAgentRun
+@testable import SwiftSWEAgent
+@testable import SwiftSWEAgentProviders
+import SwiftSWEAgentTools
+import SwiftSWEAgentEnvironments
+import SwiftSWEAgentRun
 
 final class AgentTests: XCTestCase {
     private func deterministicOutputs() -> [JSONDict] {
@@ -44,7 +44,7 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual(jsonPath(saved, "info", "exit_status")?.string, "Submitted")
         XCTAssertEqual(jsonPath(saved, "info", "submission")?.string, "done\n")
         XCTAssertEqual(jsonPath(saved, "info", "model_stats", "api_calls")?.int, 2)
-        XCTAssertEqual(jsonPath(saved, "info", "config", "agent_type")?.string, "minisweagent.agents.default.DefaultAgent")
+        XCTAssertEqual(jsonPath(saved, "info", "config", "agent_type")?.string, "swiftsweagent.agents.default.DefaultAgent")
         XCTAssertEqual(saved["trajectory_format"]?.string, "mini-swe-agent-1.1")
     }
 

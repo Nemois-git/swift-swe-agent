@@ -3,7 +3,7 @@
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
 import Foundation
-import MiniSWEAgent
+import SwiftSWEAgent
 
 private func executionOutput(_ result: ProcessResult) -> JSONDict {
     ["output": .string(result.output), "returncode": .int(result.returncode), "exception_info": ""]
@@ -64,7 +64,7 @@ public final class LocalEnvironment: ExecutionEnvironment {
     }
 
     public func serialize() -> JSONDict {
-        serializeConfig(config.json, type: "minisweagent.environments.local.LocalEnvironment")
+        serializeConfig(config.json, type: "swiftsweagent.environments.local.LocalEnvironment")
     }
 }
 
@@ -119,9 +119,9 @@ public final class DockerEnvironment: ExecutionEnvironment {
     }
 
     private func startContainer() throws {
-        let name = "minisweagent-\(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8))"
+        let name = "swiftsweagent-\(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8))"
         let command = [config.executable, "run", "-d", "--name", name, "-w", config.cwd] + config.runArgs + [config.image, "sleep", config.containerTimeout]
-        let errorURL = FileManager.default.temporaryDirectory.appendingPathComponent("minisweagent-docker-error-\(UUID().uuidString)")
+        let errorURL = FileManager.default.temporaryDirectory.appendingPathComponent("swiftsweagent-docker-error-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: errorURL) }
         let shellCommand = command.map(shellQuoteForProcess).joined(separator: " ") + " 2>" + shellQuoteForProcess(errorURL.path)
         let result = try ProcessRunner.runShell(shellCommand, cwd: FileManager.default.currentDirectoryPath, timeout: TimeInterval(config.pullTimeout))
@@ -159,7 +159,7 @@ public final class DockerEnvironment: ExecutionEnvironment {
     }
 
     public func serialize() -> JSONDict {
-        serializeConfig(config.json, type: "minisweagent.environments.docker.DockerEnvironment")
+        serializeConfig(config.json, type: "swiftsweagent.environments.docker.DockerEnvironment")
     }
 
     deinit { cleanup() }
@@ -206,7 +206,7 @@ public final class SingularityEnvironment: ExecutionEnvironment {
 
     public init(config: JSONDict) throws {
         self.config = SingularityEnvironmentConfig(config)
-        sandboxDirectory = NSTemporaryDirectory() + "minisweagent-\(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8))"
+        sandboxDirectory = NSTemporaryDirectory() + "swiftsweagent-\(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8))"
         try buildSandbox()
     }
 
@@ -240,7 +240,7 @@ public final class SingularityEnvironment: ExecutionEnvironment {
 
     public func cleanup() { try? FileManager.default.removeItem(atPath: sandboxDirectory) }
     public func templateVars() -> JSONDict { config.json }
-    public func serialize() -> JSONDict { serializeConfig(config.json, type: "minisweagent.environments.singularity.SingularityEnvironment") }
+    public func serialize() -> JSONDict { serializeConfig(config.json, type: "swiftsweagent.environments.singularity.SingularityEnvironment") }
     deinit { cleanup() }
 }
 
@@ -274,7 +274,7 @@ public final class BubblewrapEnvironment: ExecutionEnvironment {
 
     public init(config: JSONDict = [:]) throws {
         self.config = BubblewrapEnvironmentConfig(config)
-        workingDirectory = NSTemporaryDirectory() + "minisweagent-\(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8))"
+        workingDirectory = NSTemporaryDirectory() + "swiftsweagent-\(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8))"
         try FileManager.default.createDirectory(atPath: workingDirectory, withIntermediateDirectories: true)
     }
 
@@ -291,7 +291,7 @@ public final class BubblewrapEnvironment: ExecutionEnvironment {
 
     public func cleanup() { try? FileManager.default.removeItem(atPath: workingDirectory) }
     public func templateVars() -> JSONDict { recursiveMerge(config.json, PlatformInfo.values) }
-    public func serialize() -> JSONDict { serializeConfig(config.json, type: "minisweagent.environments.extra.bubblewrap.BubblewrapEnvironment") }
+    public func serialize() -> JSONDict { serializeConfig(config.json, type: "swiftsweagent.environments.extra.bubblewrap.BubblewrapEnvironment") }
     deinit { cleanup() }
 }
 
@@ -345,8 +345,8 @@ public final class SeatbeltEnvironment: ExecutionEnvironment {
 
     public init(config: JSONDict = [:]) throws {
         self.config = SeatbeltEnvironmentConfig(config)
-        workingDirectory = NSTemporaryDirectory() + "minisweagent-\(UUID().uuidString)"
-        tempDirectory = NSTemporaryDirectory() + "minisweagent-tmp-\(UUID().uuidString)"
+        workingDirectory = NSTemporaryDirectory() + "swiftsweagent-\(UUID().uuidString)"
+        tempDirectory = NSTemporaryDirectory() + "swiftsweagent-tmp-\(UUID().uuidString)"
         try FileManager.default.createDirectory(atPath: workingDirectory, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(atPath: tempDirectory, withIntermediateDirectories: true)
     }
@@ -397,7 +397,7 @@ public final class SeatbeltEnvironment: ExecutionEnvironment {
     }
 
     public func templateVars() -> JSONDict { recursiveMerge(config.json, PlatformInfo.values) }
-    public func serialize() -> JSONDict { serializeConfig(config.json, type: "minisweagent.environments.extra.seatbelt.SeatbeltEnvironment") }
+    public func serialize() -> JSONDict { serializeConfig(config.json, type: "swiftsweagent.environments.extra.seatbelt.SeatbeltEnvironment") }
     deinit { cleanup() }
 }
 
@@ -413,7 +413,7 @@ public final class SwerexDockerEnvironment: ExecutionEnvironment {
     }
     public func templateVars() -> JSONDict { docker.templateVars() }
     public func serialize() -> JSONDict {
-        serializeConfig(docker.config.json, type: "minisweagent.environments.extra.swerex_docker.SwerexDockerEnvironment")
+        serializeConfig(docker.config.json, type: "swiftsweagent.environments.extra.swerex_docker.SwerexDockerEnvironment")
     }
     public func cleanup() { docker.cleanup() }
 }
@@ -446,8 +446,8 @@ public enum EnvironmentFactory {
         case "bubblewrap": return try BubblewrapEnvironment(config: config)
         case "seatbelt": return try SeatbeltEnvironment(config: config)
         case "swerex_docker": return try SwerexDockerEnvironment(config: config)
-        case "swerex_modal": return try UnsupportedRemoteEnvironment(typeName: "minisweagent.environments.extra.swerex_modal.SwerexModalEnvironment", config: config)
-        case "contree": return try UnsupportedRemoteEnvironment(typeName: "minisweagent.environments.extra.contree.ContreeEnvironment", config: config)
+        case "swerex_modal": return try UnsupportedRemoteEnvironment(typeName: "swiftsweagent.environments.extra.swerex_modal.SwerexModalEnvironment", config: config)
+        case "contree": return try UnsupportedRemoteEnvironment(typeName: "swiftsweagent.environments.extra.contree.ContreeEnvironment", config: config)
         default: throw MiniSWEError.unknownEnvironmentClass(type)
         }
     }

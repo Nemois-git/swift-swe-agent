@@ -1,6 +1,6 @@
-# mini-swe-agent (Swift)
+# swift-swe-agent (Swift)
 
-`mini-swe-agent` is a deliberately small software-engineering agent. The agent
+`swift-swe-agent` is a deliberately small software-engineering agent. The agent
 uses only Bash, keeps a completely linear message history, and executes every
 action as an independent process. This repository is maintained by Nemois as a Swift rewrite of the
 original Python project. It remains available under the upstream MIT License,
@@ -45,35 +45,35 @@ mini-extra config set ANTHROPIC_API_KEY '<your-key>'
 mini -t 'Create a small Swift hello-world program'
 ```
 
-The global configuration file is `~/.config/mini-swe-agent/.env` by default.
+The global configuration file is `~/.config/swift-swe-agent/.env` by default.
 Use `mini-extra config setup` for the interactive setup flow.
 
 ## Architecture
 
-`MiniSWEAgent` is the protocol-centered core target: downstream packages can implement custom `Model` and `Tool` types using only that library, with no filesystem, Docker, or provider dependency. The agent passes the configured tools to model implementations so custom tool schemas can be advertised to providers. Bash tools, execution environments, model providers, and run utilities are optional separate targets composed by the executables.
+`SwiftSWEAgent` is the protocol-centered core target: downstream packages can implement custom `Model` and `Tool` types using only that library, with no filesystem, Docker, or provider dependency. The agent passes the configured tools to model implementations so custom tool schemas can be advertised to providers. Bash tools, execution environments, model providers, and run utilities are optional separate targets composed by the executables.
 
 | Path | Purpose |
 | --- | --- |
-| `Sources/MiniSWEAgent/Agents` | Agent control flow, including interactive mode |
-| `Sources/MiniSWEAgent/Models` | Shared model interfaces and utilities |
-| `Sources/MiniSWEAgent/Utils` | Core protocols, JSON, templating, logging, serialization |
-| `Sources/MiniSWEAgentTools` | Bash tool, tool schemas, action parsing, submission handling |
-| `Sources/MiniSWEAgentEnvironments` | Local and sandboxed command execution |
-| `Sources/MiniSWEAgentProviders` | Deterministic, meta, LiteLLM/OpenRouter/Portkey/Requesty model implementations and factory |
-| `Sources/MiniSWEAgentRun` | YAML configuration, shared CLI, inspector, and benchmark support |
+| `Sources/SwiftSWEAgent/Agents` | Agent control flow, including interactive mode |
+| `Sources/SwiftSWEAgent/Models` | Shared model interfaces and utilities |
+| `Sources/SwiftSWEAgent/Utils` | Core protocols, JSON, templating, logging, serialization |
+| `Sources/SwiftSWEAgentTools` | Bash tool, tool schemas, action parsing, submission handling |
+| `Sources/SwiftSWEAgentEnvironments` | Local and sandboxed command execution |
+| `Sources/SwiftSWEAgentProviders` | Deterministic, meta, LiteLLM/OpenRouter/Portkey/Requesty model implementations and factory |
+| `Sources/SwiftSWEAgentRun` | YAML configuration, shared CLI, inspector, and benchmark support |
 | `Sources/MiniCLI` | `mini` executable |
 | `Sources/MiniExtraCLI` | `mini-extra` executable |
 | `Sources/MiniHelloWorldCLI` | `mini-hello-world` executable |
-| `Tests/MiniSWEAgentTests` | XCTest suite |
-| `Tests/MiniSWEAgentCoreOnlyTests` | Core-only custom model/tool integration test |
+| `Tests/SwiftSWEAgentTests` | XCTest suite |
+| `Tests/SwiftSWEAgentCoreOnlyTests` | Core-only custom model/tool integration test |
 
 Swift library example:
 
 ```swift
-import MiniSWEAgent
-import MiniSWEAgentEnvironments
-import MiniSWEAgentProviders
-import MiniSWEAgentTools
+import SwiftSWEAgent
+import SwiftSWEAgentEnvironments
+import SwiftSWEAgentProviders
+import SwiftSWEAgentTools
 
 let model = try ModelFactory.model(config: [
     "model_class": "litellm",
