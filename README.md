@@ -64,7 +64,7 @@ Use `mini-extra config setup` for the interactive setup flow.
 | `Sources/MiniCLI` | `mini` executable |
 | `Sources/MiniExtraCLI` | `mini-extra` executable |
 | `Sources/MiniHelloWorldCLI` | `mini-hello-world` executable |
-| `Tests/SwiftSWEAgentTests` | XCTest suite |
+| `Tests/SwiftSWEAgentTests` | Swift Testing suite |
 | `Tests/SwiftSWEAgentCoreOnlyTests` | Core-only custom model/tool integration test |
 
 Swift library example:

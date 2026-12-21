@@ -189,6 +189,8 @@ public final class GlobalModelStats: @unchecked Sendable {
 
     public static let shared = GlobalModelStats()
 
+    public init() {}
+
     public func add(_ cost: Double) throws {
         lock.lock()
         self.cost += cost

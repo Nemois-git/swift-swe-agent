@@ -15,7 +15,7 @@ Sources/SwiftSWEAgentRun             # YAML configuration, CLI, inspector, bench
 Sources/MiniCLI                     # mini executable
 Sources/MiniExtraCLI                # mini-extra executable
 Sources/MiniHelloWorldCLI           # mini-hello-world executable
-Tests/SwiftSWEAgentTests             # XCTest suite
+Tests/SwiftSWEAgentTests             # Swift Testing suite
 Tests/SwiftSWEAgentCoreOnlyTests     # Core-only custom model/tool integration test
 ```
 
@@ -28,7 +28,7 @@ alternate implementations can be selected through configuration.
 2. Keep code concise, short, and minimal.
 3. Prefer value types for configuration and small data structures; use classes
    only where identity, inheritance, or mutable runtime state is needed.
-4. Use Swift Package Manager targets and XCTest; do not introduce another
+4. Use Swift Package Manager targets and Swift Testing; do not introduce another
    build system or test framework.
 5. Keep comments to a minimum and only explain logically challenging behavior.
 6. Do not catch exceptions unless the recovery behavior is explicit.
@@ -43,7 +43,7 @@ alternate implementations can be selected through configuration.
 
 ## Test style
 
-1. Use XCTest.
+1. Use Swift Testing.
 2. Do not mock or patch anything unless explicitly asked.
 3. Avoid trivial tests. Every test should cover at least one meaningful failure
    mode, preferably several.

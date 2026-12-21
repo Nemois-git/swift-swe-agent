@@ -2,14 +2,16 @@
 // Copyright (c) 2026 Jeongcheol Kim
 // Licensed under the MIT License (SPDX-License-Identifier: MIT).
 
-import XCTest
+import Testing
+import Foundation
 @testable import SwiftSWEAgent
 @testable import SwiftSWEAgentProviders
 import SwiftSWEAgentTools
 import SwiftSWEAgentEnvironments
 import SwiftSWEAgentRun
 
-final class AgentTests: XCTestCase {
+@Suite(.serialized)
+struct AgentTests {
     private func deterministicOutputs() -> [JSONDict] {
         [
             makeOutput(content: "run first", actions: [["command": "printf hello"]], cost: 0.1),
@@ -28,59 +30,65 @@ final class AgentTests: XCTestCase {
         return recursiveMerge(config, extra)
     }
 
+    @Test
     func testDeterministicAgentRunsToSubmissionAndSavesTrajectory() throws {
         let trajectoryPath = NSTemporaryDirectory() + "mswea-traj-\(UUID().uuidString).json"
         let model = DeterministicModel(config: ["outputs": .array(deterministicOutputs().map(JSONValue.object))])
         let agent = DefaultAgent(model: model, tools: [BashTool(environment: LocalEnvironment())], config: agentConfig(outputPath: trajectoryPath))
         let result = try agent.run(task: "demo")
-        XCTAssertEqual(result["exit_status"]?.string, "Submitted")
-        XCTAssertEqual(result["submission"]?.string, "done\n")
-        XCTAssertEqual(agent.callCount, 2)
-        XCTAssertEqual(agent.cost, 0.3, accuracy: 0.0001)
-        XCTAssertEqual(agent.messages.map { $0["role"]?.string }, ["system", "user", "assistant", "user", "assistant", "exit"])
-        XCTAssertEqual(agent.messages[1]["content"]?.string, "task demo")
+        #expect(result["exit_status"]?.string == "Submitted")
+        #expect(result["submission"]?.string == "done\n")
+        #expect(agent.callCount == 2)
+        #expect(abs(agent.cost - 0.3) <= 0.0001)
+        #expect(agent.messages.map { $0["role"]?.string } == ["system", "user", "assistant", "user", "assistant", "exit"])
+        #expect(agent.messages[1]["content"]?.string == "task demo")
 
         let saved = try TrajectoryInspector.load(trajectoryPath)
-        XCTAssertEqual(jsonPath(saved, "info", "exit_status")?.string, "Submitted")
-        XCTAssertEqual(jsonPath(saved, "info", "submission")?.string, "done\n")
-        XCTAssertEqual(jsonPath(saved, "info", "model_stats", "api_calls")?.int, 2)
-        XCTAssertEqual(jsonPath(saved, "info", "config", "agent_type")?.string, "swiftsweagent.agents.default.DefaultAgent")
-        XCTAssertEqual(saved["trajectory_format"]?.string, "mini-swe-agent-1.1")
+        #expect(jsonPath(saved, "info", "exit_status")?.string == "Submitted")
+        #expect(jsonPath(saved, "info", "submission")?.string == "done\n")
+        #expect(jsonPath(saved, "info", "model_stats", "api_calls")?.int == 2)
+        #expect(jsonPath(saved, "info", "config", "agent_type")?.string == "swiftsweagent.agents.default.DefaultAgent")
+        #expect(saved["trajectory_format"]?.string == "mini-swe-agent-1.1")
     }
 
+    @Test
     func testStepLimitProducesLimitsExceededExit() throws {
         let model = DeterministicModel(config: ["outputs": .array(deterministicOutputs().map(JSONValue.object))])
         let agent = DefaultAgent(model: model, tools: [BashTool(environment: LocalEnvironment())], config: agentConfig(extra: ["step_limit": 1]))
         let result = try agent.run(task: "demo")
-        XCTAssertEqual(result["exit_status"]?.string, "LimitsExceeded")
-        XCTAssertEqual(agent.callCount, 1)
-        XCTAssertEqual(agent.messages.last?["role"]?.string, "exit")
+        #expect(result["exit_status"]?.string == "LimitsExceeded")
+        #expect(agent.callCount == 1)
+        #expect(agent.messages.last?["role"]?.string == "exit")
     }
 
+    @Test
     func testCostLimitProducesLimitsExceededBeforeSecondCall() throws {
         let model = DeterministicModel(config: ["outputs": .array(deterministicOutputs().map(JSONValue.object))])
         let agent = DefaultAgent(model: model, tools: [BashTool(environment: LocalEnvironment())], config: agentConfig(extra: ["cost_limit": 0.1]))
         let result = try agent.run(task: "demo")
-        XCTAssertEqual(result["exit_status"]?.string, "LimitsExceeded")
-        XCTAssertEqual(agent.cost, 0.1, accuracy: 0.0001)
+        #expect(result["exit_status"]?.string == "LimitsExceeded")
+        #expect(abs(agent.cost - 0.1) <= 0.0001)
     }
 
+    @Test
     func testFormatErrorIsAddedAsUserMessageAndThenRecovers() throws {
         let failing = FormatOnceModel(outputs: deterministicOutputs())
         let agent = DefaultAgent(model: failing, tools: [BashTool(environment: LocalEnvironment())], config: agentConfig())
         let result = try agent.run(task: "demo")
-        XCTAssertEqual(result["exit_status"]?.string, "Submitted")
-        XCTAssertTrue(agent.messages.contains { jsonPath($0, "extra", "interrupt_type")?.string == "FormatError" })
+        #expect(result["exit_status"]?.string == "Submitted")
+        #expect(agent.messages.contains { jsonPath($0, "extra", "interrupt_type")?.string == "FormatError" })
     }
 
+    @Test
     func testRepeatedFormatErrorsTerminateAgent() throws {
         let failing = AlwaysFormatErrorModel()
         let agent = DefaultAgent(model: failing, tools: [BashTool(environment: LocalEnvironment())], config: agentConfig(extra: ["max_consecutive_format_errors": 2]))
         let result = try agent.run(task: "demo")
-        XCTAssertEqual(result["exit_status"]?.string, "RepeatedFormatError")
-        XCTAssertEqual(agent.callCount, 2)
+        #expect(result["exit_status"]?.string == "RepeatedFormatError")
+        #expect(agent.callCount == 2)
     }
 
+    @Test
     func testWallClockLimitProducesTimeExceeded() throws {
         let model = DeterministicModel(config: ["outputs": .array([
             makeOutput(content: "sleep", actions: [["command": "/sleep 1.1"]]),
@@ -88,53 +96,59 @@ final class AgentTests: XCTestCase {
         ].map(JSONValue.object))])
         let agent = DefaultAgent(model: model, tools: [BashTool(environment: LocalEnvironment())], config: agentConfig(extra: ["wall_time_limit_seconds": 1]))
         let result = try agent.run(task: "demo")
-        XCTAssertEqual(result["exit_status"]?.string, "TimeExceeded")
+        #expect(result["exit_status"]?.string == "TimeExceeded")
     }
 
+    @Test
     func testFormatErrorCounterResetsAfterSuccessfulStep() throws {
         let model = RecoveringFormatErrorModel(outputs: deterministicOutputs())
         let agent = DefaultAgent(model: model, tools: [BashTool(environment: LocalEnvironment())], config: agentConfig(extra: ["max_consecutive_format_errors": 2]))
         let result = try agent.run(task: "demo")
-        XCTAssertEqual(result["exit_status"]?.string, "Submitted")
-        XCTAssertEqual(agent.callCount, 4)
+        #expect(result["exit_status"]?.string == "Submitted")
+        #expect(agent.callCount == 4)
     }
 
+    @Test
     func testFormatErrorCostContributesToCostLimit() throws {
         let model = AlwaysFormatErrorModel()
         let agent = DefaultAgent(model: model, tools: [BashTool(environment: LocalEnvironment())], config: agentConfig(extra: ["cost_limit": 0.01, "max_consecutive_format_errors": 0]))
         let result = try agent.run(task: "demo")
-        XCTAssertEqual(result["exit_status"]?.string, "LimitsExceeded")
-        XCTAssertEqual(agent.cost, 0.01, accuracy: 0.0001)
+        #expect(result["exit_status"]?.string == "LimitsExceeded")
+        #expect(abs(agent.cost - 0.01) <= 0.0001)
     }
 
+    @Test
     func testInteractiveYoloModeExecutesWithoutConfirmation() throws {
         let model = DeterministicModel(config: ["outputs": .array(deterministicOutputs().map(JSONValue.object))])
         let agent = InteractiveAgent(model: model, tools: [BashTool(environment: LocalEnvironment())], config: agentConfig(extra: ["mode": "yolo", "confirm_exit": false]))
         let result = try agent.run(task: "demo")
-        XCTAssertEqual(result["exit_status"]?.string, "Submitted")
+        #expect(result["exit_status"]?.string == "Submitted")
     }
 
+    @Test
     func testInteractiveWhitelistedActionsSkipConfirmation() throws {
         let model = DeterministicModel(config: ["outputs": .array(deterministicOutputs().map(JSONValue.object))])
         let agent = InteractiveAgent(model: model, tools: [BashTool(environment: LocalEnvironment())], config: agentConfig(extra: ["mode": "confirm", "whitelist_actions": [".*"], "confirm_exit": false]))
         let result = try agent.run(task: "demo")
-        XCTAssertEqual(result["exit_status"]?.string, "Submitted")
+        #expect(result["exit_status"]?.string == "Submitted")
     }
 
+    @Test
     func testConfirmationWhitelistMatchesOnlyAtCommandStart() {
         let model = DeterministicModel(config: ["outputs": .array([])])
         let agent = InteractiveAgent(model: model, tools: [BashTool(environment: LocalEnvironment())], config: agentConfig(extra: ["mode": "confirm", "whitelist_actions": ["echo"], "confirm_exit": false]))
-        XCTAssertFalse(agent.shouldAskConfirmation("echo hello"))
-        XCTAssertTrue(agent.shouldAskConfirmation("printf echo"))
+        #expect(!agent.shouldAskConfirmation("echo hello"))
+        #expect(agent.shouldAskConfirmation("printf echo"))
     }
 
+    @Test
     func testAgentAndEnvironmentFactoriesResolveMappedTypes() throws {
         let model = try ModelFactory.model(config: ["model_class": "deterministic", "model_name": "deterministic", "outputs": .array([])])
-        XCTAssertTrue(model is DeterministicModel)
+        #expect(model is DeterministicModel)
         let environment = try EnvironmentFactory.environment(config: ["environment_class": "local"])
-        XCTAssertTrue(environment is LocalEnvironment)
+        #expect(environment is LocalEnvironment)
         let agent = try AgentFactory.agent(model: model, tools: [BashTool(environment: environment)], config: ["agent_class": "default"], defaultType: "interactive")
-        XCTAssertTrue(type(of: agent) == DefaultAgent.self)
+        #expect(type(of: agent) == DefaultAgent.self)
     }
 }
 
