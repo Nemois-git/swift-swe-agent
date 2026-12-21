@@ -96,6 +96,48 @@ public enum ProcessRunner {
         cleanup: () -> Void
     ) throws -> ProcessResult {
         var childPID: pid_t = -1
+        #if os(macOS)
+        if !cwd.isEmpty {
+            var directoryStatus = stat()
+            if stat(cwd, &directoryStatus) != 0 || (directoryStatus.st_mode & S_IFMT) != S_IFDIR || access(cwd, X_OK) != 0 {
+                let message = "minisweagent: failed to change working directory\n"
+                cleanup()
+                return ProcessResult(output: message, returncode: 126)
+            }
+        }
+        var spawnError: Int32 = 0
+        executable.withCString { executablePath in
+            outputPath.withCString { output in
+                cwd.withCString { workingDirectory in
+                    var actions: posix_spawn_file_actions_t?
+                    posix_spawn_file_actions_init(&actions)
+                    defer { posix_spawn_file_actions_destroy(&actions) }
+                    let descriptor = open(output, O_WRONLY | O_CREAT | O_TRUNC, 0o600)
+                    if descriptor >= 0 {
+                        posix_spawn_file_actions_adddup2(&actions, descriptor, STDOUT_FILENO)
+                        posix_spawn_file_actions_adddup2(&actions, descriptor, STDERR_FILENO)
+                        posix_spawn_file_actions_addclose(&actions, descriptor)
+                    }
+                    if !cwd.isEmpty {
+                        posix_spawn_file_actions_addchdir_np(&actions, workingDirectory)
+                    }
+                    var attributes: posix_spawnattr_t?
+                    posix_spawnattr_init(&attributes)
+                    defer { posix_spawnattr_destroy(&attributes) }
+                    var flags: Int16 = 0
+                    if newSession { flags |= Int16(POSIX_SPAWN_SETSID) }
+                    posix_spawnattr_setflags(&attributes, flags)
+                    spawnError = posix_spawn(&childPID, executablePath, &actions, &attributes, &argv, &envp)
+                    if descriptor >= 0 { close(descriptor) }
+                }
+            }
+        }
+        cleanup()
+        guard spawnError == 0, childPID > 0 else {
+            try? FileManager.default.removeItem(atPath: outputPath)
+            throw MiniSWEError.processFailed("posix_spawn failed: \(String(cString: strerror(spawnError)))")
+        }
+        #else
         executable.withCString { executablePath in
             outputPath.withCString { output in
                 cwd.withCString { workingDirectory in
@@ -121,6 +163,7 @@ public enum ProcessRunner {
         }
         cleanup()
         guard childPID > 0 else { throw MiniSWEError.processFailed("fork failed") }
+        #endif
 
         let timeoutMilliseconds = max(1, Int(timeout * 1000))
         var elapsed = 0
