@@ -5,11 +5,21 @@ on:
   pull_request:
 
 jobs:
-  setup-swift-v2:
+  swift-preinstalled:
+    runs-on: ubuntu-latest
+    steps:
+      - run: swift --version
+  mlc-npx:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: swift-actions/setup-swift@v2
-        with:
-          swift-version: "6.1"
+      - run: npx --yes markdown-link-check --version
+  swift-container:
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    steps:
+      - run: swift --version
+  macos-swift:
+    runs-on: macos-latest
+    steps:
       - run: swift --version
