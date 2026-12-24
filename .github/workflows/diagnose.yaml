@@ -5,11 +5,11 @@ on:
   pull_request:
 
 jobs:
-  setup-swift-v3:
+  setup-swift-v2:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: swift-actions/setup-swift@v3
+      - uses: swift-actions/setup-swift@v2
         with:
           swift-version: "6.1"
       - run: swift --version
