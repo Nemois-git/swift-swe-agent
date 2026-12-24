@@ -42,8 +42,9 @@ jobs:
           cp -R .build/release/swift-swe-agent_SwiftSWEAgentRun.resources dist/
           tar -C dist -czf "swift-swe-agent-${{ matrix.artifact }}.tar.gz" .
       - uses: actions/upload-artifact@v7
-        name: swift-swe-agent-${{ matrix.artifact }}
-        path: swift-swe-agent-${{ matrix.artifact }}.tar.gz
+        with:
+          name: swift-swe-agent-${{ matrix.artifact }}
+          path: swift-swe-agent-${{ matrix.artifact }}.tar.gz
 
   publish:
     if: github.event_name == 'release'
