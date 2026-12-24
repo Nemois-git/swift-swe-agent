@@ -1,0 +1,19 @@
+name: CI diagnosis
+
+on:
+  workflow_dispatch:
+
+jobs:
+  official-actions-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo official-ok
+  third-party-action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: tcort/github-action-markdown-link-check@v1
+        with:
+          use-verbose-mode: 'yes'
+          config-file: .github/mlc_config.json
