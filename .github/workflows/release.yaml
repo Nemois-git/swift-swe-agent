@@ -15,15 +15,16 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
+            container: "swift:6.1"
             artifact: linux-x86_64
           - os: macos-latest
             artifact: macos-arm64
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     steps:
       - uses: actions/checkout@v7
-      - uses: swift-actions/setup-swift@v3
-        with:
-          swift-version: "6.1"
+      - name: Verify Swift toolchain
+        run: swift --version
       - name: Check release version
         if: github.event_name == 'release'
         shell: bash

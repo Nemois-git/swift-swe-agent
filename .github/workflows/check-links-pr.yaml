@@ -1,13 +1,21 @@
-on: [pull_request]
 name: Check Markdown links in modified files
+
+on: [pull_request]
+
 jobs:
   markdown-link-check:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - uses: tcort/github-action-markdown-link-check@v1
       with:
-        use-verbose-mode: 'yes'
-        check-modified-files-only: 'yes'
-        base-branch: 'main'
-        config-file: .github/mlc_config.json
+        fetch-depth: 0
+    - name: Run markdown-link-check on modified files
+      run: |
+        git fetch origin main
+        files=$(git diff --name-only --diff-filter=ACM origin/main... -- '*.md')
+        if [ -z "$files" ]; then
+          echo 'No modified Markdown files to check.'
+          exit 0
+        fi
+        echo "$files" | tr '\n' '\0' |
+          xargs -0 --no-run-if-empty npx --yes markdown-link-check --config .github/mlc_config.json

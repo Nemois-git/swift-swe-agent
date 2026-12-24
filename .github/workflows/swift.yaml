@@ -11,13 +11,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            container: "swift:6.1"
+          - os: macos-latest
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     steps:
       - uses: actions/checkout@v7
-      - uses: swift-actions/setup-swift@v3
-        with:
-          swift-version: "6.1"
+      - name: Verify Swift toolchain
+        run: swift --version
       - name: Run tests
         run: swift test
       - name: Build release executables
