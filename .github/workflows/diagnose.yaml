@@ -5,11 +5,11 @@ on:
   pull_request:
 
 jobs:
-  tcort-exact:
+  setup-swift-v3:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: tcort/github-action-markdown-link-check@v1.1.2
+      - uses: swift-actions/setup-swift@v3
         with:
-          use-verbose-mode: 'yes'
-          config-file: .github/mlc_config.json
+          swift-version: "6.1"
+      - run: swift --version
