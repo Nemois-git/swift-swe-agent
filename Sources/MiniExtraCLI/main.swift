@@ -7,6 +7,7 @@ import SwiftSWEAgent
 import SwiftSWEAgentProviders
 import SwiftSWEAgentTools
 import SwiftSWEAgentEnvironments
+import SwiftSWEAgentPlugins
 import SwiftSWEAgentRun
 
 loadGlobalConfiguration()
@@ -17,11 +18,51 @@ func printHelp() {
 
     Available sub-commands:
       config        Manage the global config file
+      plugins       List Vibe plugins, their hooks, and load diagnostics
       inspect       Inspect trajectory JSON files
       swebench      Evaluate on SWE-bench (batch mode)
       swebench-single  Evaluate on one SWE-bench instance
       programbench  Run ProgramBench from a local JSON/JSONL dataset
     """)
+}
+
+func pluginsCommand(_ args: [String]) throws {
+    let options = try CLIOptions.parse(args, valueOptions: ["--project"], boolOptions: ["--json", "--help"], aliases: [:])
+    if options.flags.contains("--help") {
+        print("Usage: mini-extra plugins [--project DIR] [--json]")
+        return
+    }
+    let runtime = PluginRuntime(projectDirectory: options.values["--project"])
+    if options.flags.contains("--json") {
+        let payload: JSONDict = [
+            "plugins": .array(runtime.discovery.plugins.map { plugin in
+                .object([
+                    "name": .string(plugin.name),
+                    "display_name": .string(plugin.displayName),
+                    "version": plugin.manifest.version.map(JSONValue.string) ?? .null,
+                    "scope": .string(plugin.scope.rawValue),
+                    "root": .string(plugin.root),
+                    "enabled": .bool(plugin.isEnabled),
+                    "hooks": .int(plugin.hooks.count),
+                    "unsupported_components": .array(plugin.unsupportedComponents.map(JSONValue.string)),
+                ])
+            }),
+            "hooks": .array(runtime.discovery.hooks.map { hook in
+                .object([
+                    "name": .string(hook.name),
+                    "type": .string(hook.event.rawValue),
+                    "origin": .string(String(describing: hook.origin)),
+                    "match": .string(hook.match),
+                    "strict": .bool(hook.strict),
+                    "timeout": .double(hook.timeout),
+                ])
+            }),
+            "diagnostics": .array(runtime.diagnosticLines().map(JSONValue.string)),
+        ]
+        print((try JSONValue.object(payload).jsonString(pretty: true)))
+        return
+    }
+    for line in runtime.lines() { print(line) }
 }
 
 func configCommand(_ args: [String]) throws {
@@ -286,6 +327,7 @@ do {
     let rest = Array(args.dropFirst())
     switch command {
     case "config": try configCommand(rest)
+    case "plugins": try pluginsCommand(rest)
     case "inspect", "i", "inspector": try TrajectoryInspector.run(paths: rest)
     case "swebench": try sweBench(rest)
     case "swebench-single": try sweBenchSingle(rest)
