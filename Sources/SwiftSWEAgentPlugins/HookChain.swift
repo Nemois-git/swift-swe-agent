@@ -68,7 +68,6 @@ public struct HookChain: HookDispatcher, Sendable {
                 if let context = specific["additional_context"]?.string, !context.isEmpty {
                     outcome.additionalContext = [outcome.additionalContext, context].compactMap { $0 }.joined(separator: "\n")
                 }
-                if specific["hide_message"]?.bool == true { outcome.hideMessage = true }
                 if denied {
                     if reason.isEmpty { reason = outcome.systemMessage ?? "" }
                     outcome.denied = true

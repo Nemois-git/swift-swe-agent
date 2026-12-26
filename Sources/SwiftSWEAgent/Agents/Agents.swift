@@ -45,7 +45,7 @@ open class DefaultAgent {
     public var cost = 0.0
     public var callCount = 0
     public var consecutiveFormatErrors = 0
-    public var hookRetries = 0
+    public var llmRetries = 0
     public var agentName = "default"
     public let sessionID = UUID().uuidString
     public let hooks: HookDispatcher?
@@ -118,11 +118,12 @@ open class DefaultAgent {
     open func run(task: String = "", additionalTemplateVars: JSONDict = [:]) throws -> JSONDict {
         extraTemplateVars = recursiveMerge(extraTemplateVars, ["task": .string(task)], additionalTemplateVars)
         messages = []
-        hookRetries = 0
+        llmRetries = 0
         let startup = dispatch(.sessionStart) { $0.source = "startup" }
         let preAgent = dispatch(.preAgent) { $0.prompt = task }
         guard !preAgent.denied else {
             addMessages([model.formatMessage(interruptMessage(content: preAgent.reason.isEmpty ? "Blocked by a hook" : preAgent.reason, status: "HookBlocked"))])
+            _ = try? save(config.outputPath)
             dispatch(.sessionEnd) { $0.reason = "exit" }
             return messages.last?["extra"]?.object ?? [:]
         }
@@ -136,6 +137,7 @@ open class DefaultAgent {
             model.formatMessage(["role": "user", "content": .string(userContent)]),
         ])
         do {
+            var postAgentRetries = 0
             while true {
                 while messages.last?["role"]?.string != "exit" {
                     do {
@@ -162,10 +164,10 @@ open class DefaultAgent {
                     }
                     try save(config.outputPath)
                 }
-                guard hooks != nil, hookRetries < Self.hookRetryLimit else { break }
-                hookRetries += 1
+                guard hooks != nil, postAgentRetries < Self.hookRetryLimit else { break }
                 let postAgent = dispatch(.postAgent) { $0.responseText = messages.last?["content"]?.string ?? "" }
                 guard postAgent.denied else { break }
+                postAgentRetries += 1
                 addMessages([model.formatMessage(["role": "user", "content": .string(postAgent.reason)])])
             }
         } catch {
@@ -205,8 +207,8 @@ open class DefaultAgent {
                 $0.responseText = ContentFormatting.contentString(message)
                 $0.finishReason = jsonPath(message, "extra", "actions")?.array?.isEmpty == false ? "tool_call" : "stop"
             }
-            guard postLLM.denied, hookRetries < Self.hookRetryLimit else { return message }
-            hookRetries += 1
+            guard postLLM.denied, llmRetries < Self.hookRetryLimit else { return message }
+            llmRetries += 1
             addMessages([model.formatMessage(["role": "user", "content": .string(postLLM.reason)])])
         }
     }
@@ -254,6 +256,8 @@ open class DefaultAgent {
         }
     }
 
+    /// Runs the pre_tool chain and then one tool body. Batch execution goes through `prepareAction` and
+    /// `perform` directly so approval can run between them; override those to change the pipeline.
     open func execute(action: JSONDict) throws -> JSONDict {
         let prepared = prepareAction(action)
         if let denial = prepared.denial { return denial }

@@ -160,8 +160,8 @@ public enum PluginDiscovery {
         return nil
     }
 
-    /// Reads `enabled_plugins` and `disabled_plugins` the way Vibe layers them: the project decides before the user,
-    /// and inside one layer a disabled entry wins.
+    /// Reads `enabled_plugins` and `disabled_plugins` the way Vibe layers them: each layer decides for the plugins it
+    /// names, `disabled` wins inside one layer, and the project layer overrides the user layer.
     private static func enablementPolicy(projectDirectory: String, home: String, environment: [String: String], diagnostics: inout [PluginDiagnostic]) -> [String: Bool] {
         var policy: [String: Bool] = [:]
         for path in [home + "/config.toml", projectDirectory + "/.vibe/config.toml"] {
@@ -170,10 +170,10 @@ public enum PluginDiscovery {
                 diagnostics.append(.warning(PluginDiagnosticCode.configUnreadable, "\(path) uses TOML this package cannot read, so its plugin enablement is ignored"))
                 continue
             }
-            for name in document["disabled_plugins"]?.array?.compactMap(\.string) ?? [] { policy[name] = false }
-            for name in document["enabled_plugins"]?.array?.compactMap(\.string) ?? [] {
-                if policy[name] == nil { policy[name] = true }
-            }
+            var layer: [String: Bool] = [:]
+            for name in document["enabled_plugins"]?.array?.compactMap(\.string) ?? [] { layer[name] = true }
+            for name in document["disabled_plugins"]?.array?.compactMap(\.string) ?? [] { layer[name] = false }
+            policy.merge(layer) { _, project in project }
         }
         return policy
     }

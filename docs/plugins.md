@@ -183,7 +183,6 @@ The hook answers with its exit code and standard output:
   "hook_specific_output": {
     "tool_input": {"command": "ls"},
     "prompt": "rewritten task",
-    "hide_message": true,
     "additional_context": "extra text for the model"
   }
 }
@@ -192,6 +191,11 @@ The hook answers with its exit code and standard output:
 `hook_specific_output.tool_input` (`pre_tool`) and `hook_specific_output.prompt`
 (`pre_agent`) rewrite the gated value, and rewrites compose: the next hook sees
 what the previous one returned.
+
+`post_llm` and `post_agent` each get their own budget of 3 retries per run, so a
+retry request from one never silences the other. `hide_message` is accepted and
+has no effect: a task a `pre_agent` hook blocks is never recorded, so there is
+nothing left to hide.
 
 A hook that fails without `strict` is logged and the gated action proceeds. With
 `strict` the failure blocks instead: the tool call is denied, the turn ends, or
@@ -210,7 +214,7 @@ the model response is rejected.
 
 ### Plugin hook environment
 
-A hook shipped by a plugin runs in the plugin root with two variables set:
+A hook inherits the environment this process was started with, plus two variables for a plugin hook, and runs in the plugin root:
 
 - `PLUGIN_ROOT`: the plugin's directory.
 - `PLUGIN_DATA`: a writable folder for the plugin's own state, at

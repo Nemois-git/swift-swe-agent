@@ -35,12 +35,12 @@ public enum HookProcess {
         let errorPath = directory.appendingPathComponent("stderr").path
         try payload.write(toFile: inputPath, atomically: true, encoding: .utf8)
 
-        let childPID = try spawn(inputPath: inputPath, outputPath: outputPath, errorPath: errorPath, command: command, cwd: cwd, environment: environment)
+        let childPID = try spawn(inputPath: inputPath, outputPath: outputPath, errorPath: errorPath, command: command, cwd: cwd, environment: ProcessInfo.processInfo.environment.merging(environment) { _, hook in hook })
         let outcome = wait(for: childPID, timeout: timeout)
         let stdout = (try? String(contentsOfFile: outputPath, encoding: .utf8)) ?? ""
         let stderr = (try? String(contentsOfFile: errorPath, encoding: .utf8)) ?? ""
-        guard !outcome.timedOut else {
-            return HookProcessResult(stdout: stdout, stderr: stderr, returncode: -1, timedOut: true)
+        guard outcome.reaped, !outcome.timedOut else {
+            return HookProcessResult(stdout: stdout, stderr: stderr, returncode: -1, timedOut: outcome.timedOut)
         }
         return HookProcessResult(stdout: stdout, stderr: stderr, returncode: exitCode(outcome.status))
     }
@@ -124,21 +124,37 @@ public enum HookProcess {
         return childPID
     }
 
-    private static func wait(for childPID: pid_t, timeout: TimeInterval) -> (status: Int32, timedOut: Bool) {
+    private static func wait(for childPID: pid_t, timeout: TimeInterval) -> (status: Int32, timedOut: Bool, reaped: Bool) {
         let timeoutMilliseconds = max(1, Int(timeout * 1000))
         var elapsed = 0
         var status: Int32 = 0
         while true {
             let result = waitpid(childPID, &status, WNOHANG)
-            if result == childPID || result < 0 { return (status, false) }
+            if result == childPID { return (status, false, true) }
+            if result < 0 {
+                if errno == EINTR { continue }
+                return (status, false, false)
+            }
             if elapsed >= timeoutMilliseconds {
                 kill(-childPID, SIGKILL)
-                _ = waitpid(childPID, &status, 0)
-                return (status, true)
+                return (status, true, reap(childPID, status: &status))
             }
             usleep(10_000)
             elapsed += 10
         }
+    }
+
+    /// Reaps a killed child within a bound, so an unkillable process cannot hang the agent.
+    private static func reap(_ childPID: pid_t, status: inout Int32) -> Bool {
+        var elapsed = 0
+        while elapsed < 2_000 {
+            let result = waitpid(childPID, &status, WNOHANG)
+            if result == childPID { return true }
+            if result < 0, errno != EINTR { return false }
+            usleep(10_000)
+            elapsed += 10
+        }
+        return false
     }
 
     private static func exitCode(_ status: Int32) -> Int {

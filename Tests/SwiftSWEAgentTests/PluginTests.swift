@@ -362,4 +362,55 @@ struct PluginTests {
         #expect(payload["tool_name"]?.string == "bash")
         #expect(jsonPath(payload, "tool_input", "command")?.string == "ls")
     }
+
+    @Test
+    func testHookInheritsTheProcessEnvironment() throws {
+        let model = DeterministicModel(config: ["outputs": .array([
+            makeOutput(content: "run", actions: [["command": "printf ok"]]),
+            makeOutput(content: "submit", actions: [["command": "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && echo done"]]),
+        ].map(JSONValue.object))])
+        // strict: a stripped environment leaves HOME empty and would deny the tool call
+        let hooks = HookChain(hooks: [hook("needs-env", .preTool, command: #"cat >/dev/null; test -n "$HOME""#, strict: true)])
+        let agent = DefaultAgent(model: model, tools: [BashTool(environment: LocalEnvironment())], config: agentConfig(), hooks: hooks)
+
+        let result = try agent.run(task: "demo")
+        #expect(result["exit_status"]?.string == "Submitted")
+        #expect(!observations(agent).contains { $0.contains("denied by a hook") })
+    }
+
+    @Test
+    func testPostAgentStillRunsAfterThePostLLMBudgetIsSpent() throws {
+        let marker = NSTemporaryDirectory() + "mswea-hook-audit-" + UUID().uuidString
+        let submit: JSONDict = ["command": "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && echo done"]
+        let model = DeterministicModel(config: ["outputs": .array([
+            makeOutput(content: "needs work", actions: [submit]),
+            makeOutput(content: "needs work", actions: [submit]),
+            makeOutput(content: "needs work", actions: [submit]),
+            makeOutput(content: "final", actions: [submit]),
+        ].map(JSONValue.object))])
+        let hooks = HookChain(hooks: [
+            hook("reject", .postLLM, command: #"payload=$(cat); case "$payload" in *needs*) printf '%s' '{"decision":"deny","reason":"improve it"}' ;; *) printf '{}' ;; esac"#),
+            hook("audit", .postAgent, command: "cat >/dev/null; touch \(marker)"),
+        ])
+        let agent = DefaultAgent(model: model, tools: [BashTool(environment: LocalEnvironment())], config: agentConfig(), hooks: hooks)
+
+        let result = try agent.run(task: "demo")
+        #expect(agent.llmRetries == 3)
+        #expect(result["exit_status"]?.string == "Submitted")
+        #expect(FileManager.default.fileExists(atPath: marker))
+    }
+
+    @Test
+    func testProjectEnablementOverridesTheUserLayerAndDisabledWinsInsideALayer() throws {
+        let root = temporaryDirectory()
+        let home = root + "/home"
+        let project = root + "/project"
+        try installPlugin(at: home + "/plugins/guard", name: "guard")
+        try write("disabled_plugins = [\"guard\"]\n", to: home + "/config.toml")
+        try write("enabled_plugins = [\"guard\"]\n", to: project + "/.vibe/config.toml")
+        #expect(PluginDiscovery.discover(projectDirectory: project, home: home).plugins.first?.isEnabled == true)
+
+        try write("enabled_plugins = [\"guard\"]\ndisabled_plugins = [\"guard\"]\n", to: project + "/.vibe/config.toml")
+        #expect(PluginDiscovery.discover(projectDirectory: project, home: home).plugins.first?.isEnabled == false)
+    }
 }

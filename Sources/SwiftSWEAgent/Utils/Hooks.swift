@@ -62,7 +62,6 @@ public struct HookOutcome: Sendable {
     public var prompt: String?
     public var toolInput: JSONDict?
     public var additionalContext: String?
-    public var hideMessage = false
 
     public init() {}
 
