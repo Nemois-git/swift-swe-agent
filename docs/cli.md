@@ -16,12 +16,14 @@ Important options:
 - `-o, --output PATH` — trajectory output path
 - `--model-class CLASS`, `--agent-class CLASS`, `--environment-class CLASS`
 - `--exit-immediately` — do not prompt for a follow-up task after submission
+- `--no-plugins` — ignore Vibe plugins and their hooks for this run
 
 ## `mini-extra`
 
 Subcommands:
 
 - `config setup|set|unset|edit` — manage global configuration
+- `plugins [--project DIR] [--json]` — list Vibe plugins, their hooks, and load diagnostics
 - `inspect TRAJECTORY...` — print trajectory status, cost, and submission
 - `swebench` — run a SWE-bench batch
 - `swebench-single` — run one SWE-bench instance

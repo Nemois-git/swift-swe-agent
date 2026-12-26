@@ -45,17 +45,35 @@ open class DefaultAgent {
     public var cost = 0.0
     public var callCount = 0
     public var consecutiveFormatErrors = 0
+    public var hookRetries = 0
+    public var agentName = "default"
+    public let sessionID = UUID().uuidString
+    public let hooks: HookDispatcher?
     public let startTime = Date()
+    public static let hookRetryLimit = 3
     open var typeName: String { "swiftsweagent.agents.default.DefaultAgent" }
 
-    public init(model: Model, tools: [Tool] = [], config: JSONDict = [:]) {
+    public init(model: Model, tools: [Tool] = [], config: JSONDict = [:], hooks: HookDispatcher? = nil) {
         self.model = model
         self.tools = tools
+        self.hooks = hooks
         var byName: [String: Tool] = [:]
         for tool in tools { byName[tool.name] = tool }
         toolsByName = byName
         defaultToolName = tools.count == 1 ? tools[0].name : "bash"
         self.config = AgentConfig(config)
+    }
+
+    /// Offers one lifecycle event to the configured dispatcher. Without hooks every event is allowed.
+    @discardableResult
+    public func dispatch(_ event: HookEvent, configure: (inout HookRequest) -> Void = { _ in }) -> HookOutcome {
+        guard let hooks else { return .allowed }
+        var request = HookRequest(event: event, sessionID: sessionID, transcriptPath: config.outputPath)
+        request.agentName = agentName
+        configure(&request)
+        let outcome = hooks.dispatch(request)
+        if let systemMessage = outcome.systemMessage, !systemMessage.isEmpty { print(systemMessage) }
+        return outcome
     }
 
     public func templateVars(additional: JSONDict = [:]) -> JSONDict {
@@ -100,36 +118,66 @@ open class DefaultAgent {
     open func run(task: String = "", additionalTemplateVars: JSONDict = [:]) throws -> JSONDict {
         extraTemplateVars = recursiveMerge(extraTemplateVars, ["task": .string(task)], additionalTemplateVars)
         messages = []
+        hookRetries = 0
+        let startup = dispatch(.sessionStart) { $0.source = "startup" }
+        let preAgent = dispatch(.preAgent) { $0.prompt = task }
+        guard !preAgent.denied else {
+            addMessages([model.formatMessage(interruptMessage(content: preAgent.reason.isEmpty ? "Blocked by a hook" : preAgent.reason, status: "HookBlocked"))])
+            dispatch(.sessionEnd) { $0.reason = "exit" }
+            return messages.last?["extra"]?.object ?? [:]
+        }
+        if let rewritten = preAgent.prompt { extraTemplateVars["task"] = .string(rewritten) }
+        var userContent = try renderTemplate(config.instanceTemplate)
+        for context in [startup.additionalContext, preAgent.additionalContext] where !(context ?? "").isEmpty {
+            userContent += "\n\n" + (context ?? "")
+        }
         addMessages([
             model.formatMessage(["role": "system", "content": .string(try renderTemplate(config.systemTemplate))]),
-            model.formatMessage(["role": "user", "content": .string(try renderTemplate(config.instanceTemplate))]),
+            model.formatMessage(["role": "user", "content": .string(userContent)]),
         ])
-        while true {
-            do {
-                _ = try step()
-                consecutiveFormatErrors = 0
-            } catch AgentInterrupt.formatError(let interruptMessages) {
-                cost += jsonPath(interruptMessages.first, "extra", "cost")?.double ?? 0
-                consecutiveFormatErrors += 1
-                if config.maxConsecutiveFormatErrors > 0 && config.maxConsecutiveFormatErrors <= consecutiveFormatErrors {
-                    addMessages(interruptMessages + [[
-                        "role": "exit",
-                        "content": "RepeatedFormatError",
-                        "extra": .object(["exit_status": "RepeatedFormatError", "submission": ""]),
-                    ]])
-                } else {
-                    addMessages(interruptMessages)
+        do {
+            while true {
+                while messages.last?["role"]?.string != "exit" {
+                    do {
+                        _ = try step()
+                        consecutiveFormatErrors = 0
+                    } catch AgentInterrupt.formatError(let interruptMessages) {
+                        cost += jsonPath(interruptMessages.first, "extra", "cost")?.double ?? 0
+                        consecutiveFormatErrors += 1
+                        if config.maxConsecutiveFormatErrors > 0 && config.maxConsecutiveFormatErrors <= consecutiveFormatErrors {
+                            addMessages(interruptMessages + [[
+                                "role": "exit",
+                                "content": "RepeatedFormatError",
+                                "extra": .object(["exit_status": "RepeatedFormatError", "submission": ""]),
+                            ]])
+                        } else {
+                            addMessages(interruptMessages)
+                        }
+                    } catch let interrupt as AgentInterrupt {
+                        addMessages(interrupt.messages)
+                    } catch {
+                        _ = handleUncaughtException(error)
+                        _ = try? save(config.outputPath)
+                        throw error
+                    }
+                    try save(config.outputPath)
                 }
-            } catch let interrupt as AgentInterrupt {
-                addMessages(interrupt.messages)
-            } catch {
-                _ = handleUncaughtException(error)
-                _ = try? save(config.outputPath)
-                throw error
+                guard hooks != nil, hookRetries < Self.hookRetryLimit else { break }
+                hookRetries += 1
+                let postAgent = dispatch(.postAgent) { $0.responseText = messages.last?["content"]?.string ?? "" }
+                guard postAgent.denied else { break }
+                addMessages([model.formatMessage(["role": "user", "content": .string(postAgent.reason)])])
             }
-            try save(config.outputPath)
-            if messages.last?["role"]?.string == "exit" { break }
+        } catch {
+            dispatch(.notification) {
+                $0.notificationType = "turn_failed"
+                $0.message = String(describing: error)
+            }
+            dispatch(.sessionEnd) { $0.reason = "exit" }
+            throw error
         }
+        dispatch(.notification) { $0.notificationType = "turn_completed" }
+        dispatch(.sessionEnd) { $0.reason = "exit" }
         return messages.last?["extra"]?.object ?? [:]
     }
 
@@ -138,17 +186,29 @@ open class DefaultAgent {
     }
 
     open func query() throws -> JSONDict {
-        if (config.stepLimit > 0 && config.stepLimit <= callCount) || (config.costLimit > 0 && config.costLimit <= cost) {
-            throw AgentInterrupt.limitsExceeded([interruptMessage(content: "LimitsExceeded", status: "LimitsExceeded")])
+        while true {
+            if (config.stepLimit > 0 && config.stepLimit <= callCount) || (config.costLimit > 0 && config.costLimit <= cost) {
+                throw AgentInterrupt.limitsExceeded([interruptMessage(content: "LimitsExceeded", status: "LimitsExceeded")])
+            }
+            if config.wallTimeLimitSeconds > 0 && config.wallTimeLimitSeconds <= Int(Date().timeIntervalSince(startTime)) {
+                throw AgentInterrupt.timeExceeded([interruptMessage(content: "TimeExceeded", status: "TimeExceeded")])
+            }
+            let preLLM = dispatch(.preLLM) { $0.model = model.modelName }
+            guard !preLLM.denied else {
+                throw AgentInterrupt.userInterruption([interruptMessage(content: preLLM.reason.isEmpty ? "Stopped by a hook" : preLLM.reason, status: "HookBlocked")])
+            }
+            callCount += 1
+            let message = try model.query(messages: messages, tools: tools)
+            cost += jsonPath(message, "extra", "cost")?.double ?? 0
+            addMessages([message])
+            let postLLM = dispatch(.postLLM) {
+                $0.responseText = ContentFormatting.contentString(message)
+                $0.finishReason = jsonPath(message, "extra", "actions")?.array?.isEmpty == false ? "tool_call" : "stop"
+            }
+            guard postLLM.denied, hookRetries < Self.hookRetryLimit else { return message }
+            hookRetries += 1
+            addMessages([model.formatMessage(["role": "user", "content": .string(postLLM.reason)])])
         }
-        if config.wallTimeLimitSeconds > 0 && config.wallTimeLimitSeconds <= Int(Date().timeIntervalSince(startTime)) {
-            throw AgentInterrupt.timeExceeded([interruptMessage(content: "TimeExceeded", status: "TimeExceeded")])
-        }
-        callCount += 1
-        let message = try model.query(messages: messages, tools: tools)
-        cost += jsonPath(message, "extra", "cost")?.double ?? 0
-        addMessages([message])
-        return message
     }
 
     public func toolName(for action: JSONDict) -> String {
@@ -161,20 +221,109 @@ open class DefaultAgent {
         return "\(toolName(for: action)): \(encoded)"
     }
 
+    /// Runs the pre_tool chain for one action and returns what tools should run, plus a synthetic output when a hook denied it.
+    public func prepareAction(_ action: JSONDict) -> (action: JSONDict, denial: JSONDict?) {
+        let outcome = dispatch(.preTool) {
+            $0.toolName = toolName(for: action)
+            $0.toolCallID = action["_mswea_tool_call_id"]?.string
+            $0.toolInput = action
+        }
+        let prepared = outcome.toolInput ?? action
+        let name = toolName(for: prepared)
+        if outcome.denied {
+            return (prepared, hookDenialOutput("Tool '\(name)' was denied by a hook: \(outcome.reason)"))
+        }
+        if outcome.toolInput != nil, let failure = validationFailure(prepared) {
+            return (prepared, hookDenialOutput("Tool '\(name)' was denied by a hook: rewritten arguments are invalid: \(failure)"))
+        }
+        return (prepared, nil)
+    }
+
+    /// Builds the observation that shows the model a refused tool call instead of a result.
+    public func hookDenialOutput(_ message: String) -> JSONDict {
+        ["returncode": .int(-1), "output": .string(""), "exception_info": .string(message)]
+    }
+
+    private func validationFailure(_ action: JSONDict) -> String? {
+        guard let tool = toolsByName[toolName(for: action)] else { return nil }
+        do {
+            try tool.validate(action: action)
+            return nil
+        } catch {
+            return String(describing: error)
+        }
+    }
+
     open func execute(action: JSONDict) throws -> JSONDict {
+        let prepared = prepareAction(action)
+        if let denial = prepared.denial { return denial }
+        return try perform(action: prepared.action)
+    }
+
+    /// Runs one approved action's tool body and then the post_tool chain.
+    open func perform(action: JSONDict) throws -> JSONDict {
         let name = toolName(for: action)
         guard let tool = toolsByName[name] else { throw MiniSWEError.processFailed("Unknown tool '\(name)'") }
         var executionAction = action
         executionAction.removeValue(forKey: "_mswea_tool")
         executionAction.removeValue(forKey: "_mswea_tool_call_id")
-        return try tool.execute(action: executionAction)
+        let started = Date()
+        do {
+            let result = try tool.execute(action: executionAction)
+            return postTool(action: action, name: name, result: result, error: nil, durationMilliseconds: elapsedMilliseconds(since: started))
+        } catch {
+            _ = postTool(action: action, name: name, result: nil, error: String(describing: error), durationMilliseconds: elapsedMilliseconds(since: started))
+            throw error
+        }
     }
+
+    private func postTool(action: JSONDict, name: String, result: JSONDict?, error: String?, durationMilliseconds: Int) -> JSONDict {
+        var output = result ?? [:]
+        let outcome = dispatch(.postTool) {
+            $0.toolName = name
+            $0.toolCallID = action["_mswea_tool_call_id"]?.string
+            $0.toolInput = action
+            $0.toolStatus = error == nil ? "success" : "failure"
+            $0.toolOutput = output
+            $0.toolError = error
+            $0.durationMilliseconds = durationMilliseconds
+        }
+        if outcome.denied { output["output"] = .string(outcome.reason) }
+        if let context = outcome.additionalContext, !context.isEmpty {
+            output["output"] = .string((output["output"]?.string ?? "") + "\n" + context)
+        }
+        return output
+    }
+
+    private func elapsedMilliseconds(since start: Date) -> Int {
+        Int(Date().timeIntervalSince(start) * 1000)
+    }
+
+    /// Asks for approval before an approved batch of actions runs. `DefaultAgent` never asks.
+    open func confirmActions(_ actions: [JSONDict]) throws {}
+
+    /// Gives a subclass the chance to turn a tool failure into another outcome. `DefaultAgent` rethrows.
+    open func handleExecutionError(_ error: Error) throws { throw error }
 
     open func executeActions(_ message: JSONDict) throws -> [JSONDict] {
         let actions = jsonPath(message, "extra", "actions")?.array?.compactMap(\.object) ?? []
-        var outputs: [JSONDict] = []
-        for action in actions { outputs.append(try execute(action: action)) }
-        return addMessages(try model.formatObservationMessages(message: message, outputs: outputs, templateVars: templateVars()))
+        var resolved: [JSONDict?] = []
+        var approved: [(index: Int, action: JSONDict)] = []
+        for action in actions {
+            let prepared = prepareAction(action)
+            resolved.append(prepared.denial)
+            if prepared.denial == nil { approved.append((resolved.count - 1, prepared.action)) }
+        }
+        var pendingError: Error?
+        do {
+            try confirmActions(approved.map(\.action))
+            for (index, action) in approved { resolved[index] = try perform(action: action) }
+        } catch {
+            pendingError = error
+        }
+        let result = addMessages(try model.formatObservationMessages(message: message, outputs: resolved.compactMap { $0 }, templateVars: templateVars()))
+        if let pendingError { try handleExecutionError(pendingError) }
+        return result
     }
 
     open func serialize(extra: [JSONDict] = []) -> JSONDict {
@@ -225,9 +374,9 @@ open class InteractiveAgent: DefaultAgent {
     public var costLastConfirmed = 0.0
     public override var typeName: String { "swiftsweagent.agents.interactive.InteractiveAgent" }
 
-    public override init(model: Model, tools: [Tool] = [], config: JSONDict = [:]) {
+    public override init(model: Model, tools: [Tool] = [], config: JSONDict = [:], hooks: HookDispatcher? = nil) {
         interactiveConfig = InteractiveAgentConfig(config)
-        super.init(model: model, tools: tools, config: config)
+        super.init(model: model, tools: tools, config: config, hooks: hooks)
         syncConfig()
     }
 
@@ -294,25 +443,13 @@ open class InteractiveAgent: DefaultAgent {
         isatty(STDIN_FILENO) != 0
     }
 
-    open override func executeActions(_ message: JSONDict) throws -> [JSONDict] {
-        let actions = jsonPath(message, "extra", "actions")?.array?.compactMap(\.object) ?? []
-        var outputs: [JSONDict] = []
-        var pendingError: Error?
-        do {
-            try askConfirmationOrInterrupt(actions.map(actionDescription))
-            for action in actions { outputs.append(try execute(action: action)) }
-        } catch AgentInterrupt.submitted(let messages) {
-            do {
-                try checkForNewTaskOrSubmit(messages)
-            } catch {
-                pendingError = error
-            }
-        } catch {
-            pendingError = error
-        }
-        let result = addMessages(try model.formatObservationMessages(message: message, outputs: outputs, templateVars: templateVars()))
-        if let pendingError { throw pendingError }
-        return result
+    open override func confirmActions(_ actions: [JSONDict]) throws {
+        try askConfirmationOrInterrupt(actions.map(actionDescription))
+    }
+
+    open override func handleExecutionError(_ error: Error) throws {
+        guard case AgentInterrupt.submitted(let messages) = error else { throw error }
+        try checkForNewTaskOrSubmit(messages)
     }
 
     private func checkForNewTaskOrSubmit(_ messages: [JSONDict]) throws -> Never {
@@ -386,12 +523,12 @@ open class InteractiveAgent: DefaultAgent {
 }
 
 public enum AgentFactory {
-    public static func agent(model: Model, tools: [Tool] = [], config input: JSONDict, defaultType: String = "") throws -> DefaultAgent {
+    public static func agent(model: Model, tools: [Tool] = [], config input: JSONDict, defaultType: String = "", hooks: HookDispatcher? = nil) throws -> DefaultAgent {
         var config = input
         let type = config.removeValue(forKey: "agent_class")?.string ?? defaultType
         switch canonicalName(type) {
-        case "default": return DefaultAgent(model: model, tools: tools, config: config)
-        case "interactive", "": return InteractiveAgent(model: model, tools: tools, config: config)
+        case "default": return DefaultAgent(model: model, tools: tools, config: config, hooks: hooks)
+        case "interactive", "": return InteractiveAgent(model: model, tools: tools, config: config, hooks: hooks)
         default: throw MiniSWEError.unknownAgentClass(type)
         }
     }

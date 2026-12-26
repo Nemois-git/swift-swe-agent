@@ -7,12 +7,13 @@ import SwiftSWEAgent
 import SwiftSWEAgentProviders
 import SwiftSWEAgentTools
 import SwiftSWEAgentEnvironments
+import SwiftSWEAgentPlugins
 import SwiftSWEAgentRun
 
 loadGlobalConfiguration()
 
 let valueOptions: Set<String> = ["--model", "--model-class", "--agent-class", "--environment-class", "--task", "--cost-limit", "--config", "--output"]
-let boolOptions: Set<String> = ["--yolo", "--exit-immediately", "--help"]
+let boolOptions: Set<String> = ["--yolo", "--exit-immediately", "--no-plugins", "--help"]
 let aliases = ["-m": "--model", "-t": "--task", "-y": "--yolo", "-l": "--cost-limit", "-c": "--config", "-o": "--output", "-h": "--help"]
 
 do {
@@ -32,6 +33,7 @@ do {
               --agent-class CLASS       Agent implementation
               --environment-class CLASS Environment implementation
               --exit-immediately        Do not prompt when agent submits
+              --no-plugins              Ignore Vibe plugins and their hooks
         """)
         exit(0)
     }
@@ -68,9 +70,14 @@ do {
     }
 
     let model = try ModelFactory.model(config: config.dictValue("model"))
+    let plugins = PluginRuntime(enabled: !options.flags.contains("--no-plugins"))
+    for line in plugins.diagnosticLines() { print(line) }
+    if let dispatcher = plugins.dispatcher {
+        print("Loaded \(dispatcher.hooks.count) hook(s) from \(plugins.discovery.enabledPlugins.count) plugin(s) and hooks.toml files")
+    }
     let environment = try EnvironmentFactory.environment(config: config.dictValue("environment"), defaultType: "local")
     defer { environment.cleanup() }
-    let agent = try AgentFactory.agent(model: model, tools: [BashTool(environment: environment)], config: config.dictValue("agent"), defaultType: "interactive")
+    let agent = try AgentFactory.agent(model: model, tools: [BashTool(environment: environment)], config: config.dictValue("agent"), defaultType: "interactive", hooks: plugins.dispatcher)
     _ = try agent.run(task: task)
     print("Saved trajectory to '\(output)'")
 } catch {

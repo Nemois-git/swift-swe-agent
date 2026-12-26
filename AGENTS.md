@@ -11,6 +11,7 @@ Sources/SwiftSWEAgent/Utils          # Core protocols, JSON, templating, seriali
 Sources/SwiftSWEAgentTools           # Bash tool, schemas, action parsing, submission handling
 Sources/SwiftSWEAgentEnvironments    # Local and sandboxed command execution
 Sources/SwiftSWEAgentProviders       # Model implementations and provider adapters
+Sources/SwiftSWEAgentPlugins         # Mistral Vibe plugin discovery and lifecycle hooks
 Sources/SwiftSWEAgentRun             # YAML configuration, CLI, inspector, benchmark support
 Sources/MiniCLI                     # mini executable
 Sources/MiniExtraCLI                # mini-extra executable
@@ -78,5 +79,6 @@ Use these component names for `fix`, `feat`, `enh`, and `ref` commits:
 - `config` — configuration resources or handling
 - `run` — CLI entry points and shared run support
 - `benchmarks` — benchmark runners and inspector
+- `plugins` — Vibe plugin discovery, manifests, and hooks
 - `cli` — CLI argument handling
 - `deps` — dependency updates

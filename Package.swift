@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "SwiftSWEAgentTools", targets: ["SwiftSWEAgentTools"]),
         .library(name: "SwiftSWEAgentEnvironments", targets: ["SwiftSWEAgentEnvironments"]),
         .library(name: "SwiftSWEAgentProviders", targets: ["SwiftSWEAgentProviders"]),
+        .library(name: "SwiftSWEAgentPlugins", targets: ["SwiftSWEAgentPlugins"]),
         .library(name: "SwiftSWEAgentRun", targets: ["SwiftSWEAgentRun"]),
         .executable(name: "mini", targets: ["MiniCLI"]),
         .executable(name: "mini-extra", targets: ["MiniExtraCLI"]),
@@ -26,6 +27,7 @@ let package = Package(
         .target(name: "SwiftSWEAgentTools", dependencies: ["SwiftSWEAgent"]),
         .target(name: "SwiftSWEAgentEnvironments", dependencies: ["SwiftSWEAgent"]),
         .target(name: "SwiftSWEAgentProviders", dependencies: ["SwiftSWEAgent", "SwiftSWEAgentTools"]),
+        .target(name: "SwiftSWEAgentPlugins", dependencies: ["SwiftSWEAgent"]),
         .target(
             name: "SwiftSWEAgentRun",
             dependencies: [
@@ -34,10 +36,10 @@ let package = Package(
             ],
             resources: [.copy("Resources/config")]
         ),
-        .executableTarget(name: "MiniCLI", dependencies: ["SwiftSWEAgent", "SwiftSWEAgentTools", "SwiftSWEAgentEnvironments", "SwiftSWEAgentProviders", "SwiftSWEAgentRun"]),
-        .executableTarget(name: "MiniExtraCLI", dependencies: ["SwiftSWEAgent", "SwiftSWEAgentTools", "SwiftSWEAgentEnvironments", "SwiftSWEAgentProviders", "SwiftSWEAgentRun"]),
+        .executableTarget(name: "MiniCLI", dependencies: ["SwiftSWEAgent", "SwiftSWEAgentTools", "SwiftSWEAgentEnvironments", "SwiftSWEAgentProviders", "SwiftSWEAgentPlugins", "SwiftSWEAgentRun"]),
+        .executableTarget(name: "MiniExtraCLI", dependencies: ["SwiftSWEAgent", "SwiftSWEAgentTools", "SwiftSWEAgentEnvironments", "SwiftSWEAgentProviders", "SwiftSWEAgentPlugins", "SwiftSWEAgentRun"]),
         .executableTarget(name: "MiniHelloWorldCLI", dependencies: ["SwiftSWEAgent", "SwiftSWEAgentTools", "SwiftSWEAgentEnvironments", "SwiftSWEAgentProviders", "SwiftSWEAgentRun"]),
-        .testTarget(name: "SwiftSWEAgentTests", dependencies: ["SwiftSWEAgent", "SwiftSWEAgentTools", "SwiftSWEAgentEnvironments", "SwiftSWEAgentProviders", "SwiftSWEAgentRun"]),
+        .testTarget(name: "SwiftSWEAgentTests", dependencies: ["SwiftSWEAgent", "SwiftSWEAgentTools", "SwiftSWEAgentEnvironments", "SwiftSWEAgentProviders", "SwiftSWEAgentPlugins", "SwiftSWEAgentRun"]),
         .testTarget(name: "SwiftSWEAgentCoreOnlyTests", dependencies: ["SwiftSWEAgent"]),
     ]
 )

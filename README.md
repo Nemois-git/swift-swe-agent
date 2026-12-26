@@ -60,6 +60,7 @@ Use `mini-extra config setup` for the interactive setup flow.
 | `Sources/SwiftSWEAgentTools` | Bash tool, tool schemas, action parsing, submission handling |
 | `Sources/SwiftSWEAgentEnvironments` | Local and sandboxed command execution |
 | `Sources/SwiftSWEAgentProviders` | Deterministic, meta, LiteLLM/OpenRouter/Portkey/Requesty model implementations and factory |
+| `Sources/SwiftSWEAgentPlugins` | Mistral Vibe plugin discovery, manifests, and lifecycle hooks |
 | `Sources/SwiftSWEAgentRun` | YAML configuration, shared CLI, inspector, and benchmark support |
 | `Sources/MiniCLI` | `mini` executable |
 | `Sources/MiniExtraCLI` | `mini-extra` executable |
@@ -95,6 +96,32 @@ mini -c mini.yaml -c model.model_kwargs.temperature=0.2 -t 'Fix this bug'
 
 Configuration specs can be file paths, bundled config names, or `key=value`
 assignments. Later specs recursively override earlier specs.
+
+## Plugins and hooks
+
+Plugins written for [Mistral Vibe](https://github.com/mistralai/mistral-vibe)
+load without changes, and the lifecycle hooks they ship run here too.
+`swift-swe-agent` reads `plugin.json` manifests from `.vibe/plugins/` in the
+project and `$VIBE_HOME/plugins/` in the user scope, honours Vibe's
+`enabled_plugins` and `disabled_plugins` lists, and runs hooks from
+`ai.mistral.vibe/hooks.toml`, `.vibe/hooks.toml`, and `$VIBE_HOME/hooks.toml`.
+
+```bash
+mini-extra plugins            # what was found, what is enabled, and diagnostics
+mini-extra plugins --json     # the same, machine readable
+mini --no-plugins -t 'Fix the failing test'   # run without plugins and hooks
+```
+
+Hooks cover the whole run: `session_start`, `pre_agent`, `pre_llm`,
+`post_llm`, `pre_tool`, `post_tool`, `post_agent`, `notification`, and
+`session_end`. They receive Vibe's JSON payload on standard input and answer
+with a decision that can block a tool call, rewrite the task, or replace what
+the model sees.
+
+Plugins that declare skills, MCP servers, knowledge, subagents, libraries, or
+connectors still load, but those components are reported as unsupported rather
+than silently ignored. See [docs/plugins.md](docs/plugins.md) for the manifest
+rules, diagnostic codes, and the exact hook contract.
 
 ## Benchmarks
 
